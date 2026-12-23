@@ -42,8 +42,8 @@ extern "C" {
  * speech), under its bus, going to another over a time.
  *
  * RAM: when the sounds have music, 68 bytes and 36 a channel of the most a music of them has (4 channels: 212), made
- * by fm_synth_mixer_init; none without. With FM in the build, 84 bytes and 64 a channel (4: 340). The time: some 40
- * instructions a channel a sample on the chip and the NES, some 130 on FM (200 with vibrato).
+ * by fm_synth_mixer_init; none without. With FM in the build, 84 bytes and 76 a channel (4: 388). The time: some 40
+ * instructions a channel a sample on the chip and the NES, some 130 on FM (270 with vibrato and tremolo).
  */
 
 typedef struct {

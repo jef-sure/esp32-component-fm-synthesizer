@@ -87,29 +87,92 @@ A t120 o4 l4 @1 c e g > c2
 ```
 
 An instrument is one line: `fm`, the settings of the modulator in `mod(...)`, those of the carrier in `car(...)`,
-then `connect fm` (the default) or `connect add`, and `volume` 0 to 15 (15 by default). Without `mod(...)` the
-modulator is silent and the carrier is a plain wave.
+then the settings of the whole instrument. Without `mod(...)` the modulator is silent and the carrier is a plain wave.
 
 | setting of an operator | what it does |
 |---|---|
-| `mult 2` | its frequency relative to the note: 0.5, 1 to 10, 12 or 15, as on the OPL2; 1 by default. Whole ratios sound harmonic; a high modulator gives a metallic attack |
+| `mult 2` | its frequency relative to the note: any number from 0.1 to 31, `mult 3.5` too; 1 by default. Whole ratios sound harmonic, fractional ones like a bell or metal; a high modulator gives a metallic attack |
+| `detune 5` | its frequency is shifted by so many cents, hundredths of a semitone: a whole number from -100 to 100; 0 by default |
+| `freq 180` | a constant frequency, 1 to 20000 Hz, the same for every note. It replaces `mult`, so it cannot stand together with `mult` or `detune` |
 | `level 20` | quieter by 0.75 dB a step, 0 to 63; 0, the loudest, by default. For the modulator it is the depth of the shift |
+| `velocity 3` | how much the operator depends on `v`, 0 to 7: each step of `v` below 15 makes it quieter by 0.375 dB times this number. On the modulator a weak note is duller, on the carrier even quieter; 0 by default |
 | `feedback 5` | only for the modulator: its output is added to its own phase, 0 to 7, and the tone gets harsher, up to noise; 0 by default |
 | `wave half-sine` | `sine` (the default), `half-sine` (the lower half is silent), `abs-sine` (the lower half is turned up), `quarter-sine` (only the rising quarters) |
 | `attack 5` | ms from silence to the top; `never` keeps the operator silent; 0 by default |
+| `hold 120` | ms at the top, between `attack` and `decay`; 0 by default |
 | `decay 800`, `release 200` | how fast it falls to the sustain level, and how fast it dies after the note: ms for a fall of 96 dB; `never` stops the stage; 0 by default |
 | `sustain 10` | the level held while the note sounds: 15 is the top, each step is 3 dB lower, 0 is 93 dB lower; 15 by default |
-| `percussive` | the sustain is not held: the level goes on falling at the pace of the release. This is how a struck or plucked instrument behaves |
+| `fade 8000` | the sustain is not held: while the note sounds, the level goes on falling from there, in ms for a fall of 96 dB. Without it, or with `never`, the level is held |
+| `percussive` | a `fade` at the pace of the release, so the two cannot stand together. This is how a struck or plucked instrument behaves |
 | `ksr` | the envelope runs much faster on high notes. Without it, a little faster |
 | `ksl 3` | quieter on high notes: 0, 1.5, 3 or 6 dB an octave above G0; 0 by default |
-| `vibrato`, `tremolo` | the pitch wavers by 7 cents at 6.1 Hz; the level by 1 dB at 3.7 Hz |
+| `vibrato 20` | the pitch wavers by so many cents, a whole number from 1 to 100; `vibrato` without a number is 7 |
+| `tremolo 3` | the level wavers by so many dB, 0.25 to 24 in steps of 0.25; `tremolo` without a number is 1 |
 
-The times are those of the lowest notes, as the envelope of the OPL2 runs faster with pitch. The attack rises
-along a curve, the decay and the release are straight lines in decibels.
+| setting of the instrument | what it does |
+|---|---|
+| `connect add` | both operators are heard; with `connect fm`, the default, the modulator shifts the phase of the carrier |
+| `volume 14` | the volume of the instrument, 0 to 15; 15 by default |
+| `lfo 5.5` | the speed of its `vibrato` and `tremolo`, 0.1 to 20 Hz; the wavering starts afresh with every note. At least one operator must have `vibrato` or `tremolo`. Without `lfo` the vibrato runs at 6.1 Hz and the tremolo at 3.7 Hz, through the whole song without regard to the notes |
+| `delay 300` | the wavering begins so many ms after the start of the note, 0 to 65534; 0 by default. Only together with `lfo` |
+
+Some of this goes beyond the OPL2. The chip has no `detune`, `freq`, `velocity`, `hold`, `fade`, `lfo` or `delay`; its `mult` is
+only 0.5, 1 to 10, 12 or 15, and `vibrato` and `tremolo` without a number waver as on the chip.
+
+The times of the envelope are whole ms, up to 65534, and are those of the lowest notes: as on the OPL2, the envelope runs faster with
+pitch, and `hold` and `fade` get shorter along with the rest. `delay` is in real ms at any pitch. Keep `attack` within a second or so: a longer one is inexact, and one
+of 10 seconds at 22050 Hz (5 at 44100) never gets to sound. The attack rises along a curve;
+the decay, the fade and the release are straight lines in decibels.
+
+A frequency above half the sample rate cannot be played: at 22050 Hz an operator above 11025 Hz is almost silent. That limits `freq`, and a
+large `mult` on high notes.
+
+`v` changes the loudness of the channel with any instrument; `velocity` acts on top of that. A note joined to the one before it
+by `&` starts neither the envelope nor the wavering again.
 
 To make an instrument, start from the ready one closest to it: their descriptions are in
 [tools/music_sets/msx-music.mml](https://github.com/jef-sure/esp32-component-fm-synthesizer/blob/main/tools/music_sets/msx-music.mml).
 Copy the line into the song, then change `level` of the modulator, then its `mult`.
+
+### Recipes
+
+A plucked string with strong and weak notes, and a bell above it:
+
+```mml
+; strong and weak notes of a plucked string, a bell above them
+#synth fm
+@1 pluck = fm mod(mult 3 level 18 velocity 4 decay 900 sustain 0 release 300) car(velocity 1 hold 120 decay 840 sustain 0 release 300)
+@2 bell = fm mod(mult 3.5 level 24 decay 6000 sustain 0 release 3000) car(attack 2 decay 3000 sustain 9 fade 20000 release 4000)
+A t108 o4 l8 @pluck $ v15 e v9 g v12 b v9 g v15 a v9 e v12 g4 v15 f+ v9 a v12 > d v9 < a v15 b2
+B o5 l1 @bell v8 $ e d
+```
+
+- **A strong note is brighter.** The modulator of `pluck` has `velocity 4`: at `v9` it is 9 dB quieter than at `v15`, and the
+  note is softer in timbre, not only in loudness. `velocity 1` on the carrier makes the weak notes a little quieter still.
+- **A plucked note stays, then drops.** `hold 120` keeps the carrier at the top, then a short `decay` takes it down to `sustain 0`.
+  The modulator has no `hold`, so the timbre softens while the note is still loud.
+- **A bell.** With `mult 3.5` on the modulator some of the overtones fall between the harmonics of the note, as they do in a bell.
+  The carrier drops quickly to `sustain 9`, and from there `fade` lets it die slowly.
+
+A slow tune, a pad under it and a drum:
+
+```mml
+; a slow tune with vibrato, a pad of two layers, a drum
+#synth fm
+@1 violin = fm mod(level 30 attack 60 decay 2000 sustain 12 release 300) car(attack 80 release 300 vibrato 15 tremolo 1.5) lfo 5.5 delay 400
+@2 pad = fm mod(level 4 detune 8 attack 150 release 600) car(attack 150 release 600) connect add volume 8
+@3 drum = fm mod(freq 90 level 10 decay 150 sustain 0 release 150) car(freq 55 decay 900 sustain 0 release 300)
+A t84 o5 l8 @violin v12 $ d e f4 a2 g f e4 d2
+B o3 l1 @pad v10 $ d < a
+C o3 l4 @drum v14 $ [c r c c]2
+```
+
+- **Vibrato that comes in later.** With `lfo 5.5 delay 400` the short notes of `violin` end before the wavering begins, and only the
+  longer ones waver. The `tremolo` runs at the same speed.
+- **Two layers on one channel.** With `connect add` the operators of `pad` are two voices, and `detune 8` puts one of them slightly
+  higher. They drift in and out of step, and the sound slowly swells and falls; the higher the note, the faster.
+- **A drum.** With `freq` both operators of `drum` keep their frequency, so any note gives the same pitch. A higher note only makes the
+  envelope shorter.
 
 ## The chip synthesizer
 
@@ -195,7 +258,8 @@ with the same number in the set. Of a song with `#set`, only the
 instruments it uses get into the firmware.
 
 A song without `#set` keeps every number from `@0` to the highest one it defines, the gaps included, at 28 bytes each on
-`fm` and 10 on the other two. Number the instruments from 0 or 1 without gaps: one instrument `@90` makes a song 2.5 KB larger.
+`fm` and 10 on the other two. If any of them uses a setting the OPL2 does not have, all the `fm` instruments of the song take 56 bytes.
+Number the instruments from 0 or 1 without gaps: one instrument `@90` makes a song 2.5 KB larger, or 5 KB.
 
 ## Echo
 
@@ -205,22 +269,23 @@ play the same notes later and quieter.
 ```mml
 ; the tune on A, its echo on B a quarter later and on C a half later
 #synth fm
-@1 = fm mod(mult 5 level 45 attack 12 decay 14000 sustain 0 release 2000 percussive) car(attack 12 decay 14000 sustain 0 release 2100)
-@2 = fm mod(mult 5 level 50 attack 20 decay 14000 sustain 0 release 5000 percussive) car(level 7 attack 20 decay 14000 sustain 0 release 5000)
-@3 = fm mod(mult 5 level 55 attack 30 decay 14000 sustain 0 release 5000 percussive) car(level 14 attack 30 decay 14000 sustain 0 release 5000)
-A t120 @1
-B r4 @2
-C r2 @3
-ABC o4 l4 q2 v13 $ e g b r a f+ d r
+@1 = fm mod(mult 5 level 43 velocity 2 attack 12 decay 14000 sustain 0 release 2000 percussive) car(attack 12 decay 14000 sustain 0 release 2100)
+A t120 v13
+B r4 v7
+C r2 v4
+ABC @1 o4 l4 q2 $ e g b r a f+ d r
 ```
 
 The line `ABC` gives the same notes to all three channels, and the rests before it make the delay. The rests stand before `$`, so
 they are played once, and the delay stays the same on every round. `q2` keeps the notes short, or the echo
 drowns in them.
 
-The instruments of the echo differ from the first one in four things: a larger `level` of the carrier makes the note quieter, a
-larger `level` of the modulator makes it duller, a longer `attack` softens its start, and a longer `release` lets it fade more
-slowly. For a simpler echo, leave out `C` and `@3`. On `chip` and `nes` a lower `v` in the lines `B` and `C` is enough; then take `v13` out of the common line and give it to `A`.
+One instrument serves all three channels. A lower `v` makes each repeat quieter, and `velocity` on the modulator makes it duller as
+well. A larger `velocity` takes more of the brightness away from the repeats. If they should also start more softly or die away more
+slowly, give `B` and `C` an instrument of their own with a longer `attack` and `release`.
+
+For a simpler echo, leave out `C`. On `chip` and `nes` the same lines work with an instrument of that synthesizer; there is no `velocity`
+there, so the repeats are only quieter.
 
 ## Loudness
 

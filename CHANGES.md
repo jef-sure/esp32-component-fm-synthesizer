@@ -16,6 +16,13 @@ for just as another was about to fade in, still silent, never began.
   text in MML of up to eight channels; two sets of instruments come with the
   component. `fm_synth_use()` in CMake chooses which synthesizers the firmware
   carries.
+- Settings of `fm` the OPL2 does not have: an operator that depends on the
+  loudness of the note (`velocity`), a hold at the top of the envelope (`hold`)
+  and a slow fall while the note sounds (`fade`), a frequency of any ratio to
+  the note's (`mult 3.5`, `detune`) or a constant one (`freq`), the depth of
+  `vibrato` and `tremolo`, and for the instrument their speed and a delay
+  (`lfo`, `delay`). A song that uses any of them is `DGMU` 3, which DGX-GE
+  up to 0.7 does not play; the others are as they were, byte for byte.
 - A mixer of recorded sounds: WAV files kept as IMA ADPCM or 8 bits, mono or
   stereo, played on voices beside the music, with separate volumes, and fades
   from one song to another.

@@ -65,9 +65,9 @@ def run(args, cwd, what):
 
 def rounds(song):
     """The ticks of the loop of each channel of a song that goes round."""
-    record = {0: 10, 1: 10, 2: 28}
     version, = struct.unpack_from("<H", song, 4)
-    head, kind = (14, song[10]) if version == 2 else (10, 0)
+    head, kind = (10, 0) if version == 1 else (14, song[10])
+    record = {0: 10, 1: 10, 2: 56 if version == 3 else 28}
     out = []
     for c in range(song[6]):
         at, loop = struct.unpack_from("<II", song, head + record[kind] * song[7] + 8 * c)

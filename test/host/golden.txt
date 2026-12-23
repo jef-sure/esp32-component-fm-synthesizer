@@ -30,7 +30,7 @@ ce37baa5    99228 mu_sounds music 6 22050
 2bb5ce11   320000 mu_sounds music 7 8000
 38bda52a   882000 mu_sounds music 7 22050
 5e2b2463  1764000 mu_sounds music 7 44100
-f160a4fe     1531 sy_sounds
+6efd2625     3345 sy_sounds
 fffc60e6    32004 sy_sounds music 0 8000
 c2ec36a6    88204 sy_sounds music 0 22050
 3148a265   176404 sy_sounds music 0 44100
@@ -85,6 +85,36 @@ d4bf126d    44104 sy_sounds music 16 44100
 e2cd9563     8004 sy_sounds music 17 8000
 60c29323    22054 sy_sounds music 17 22050
 066088b1    44104 sy_sounds music 17 44100
+8c66ea83    32004 sy_sounds music 18 8000
+1c04e21e    88204 sy_sounds music 18 22050
+74d82d3f   176404 sy_sounds music 18 44100
+365be01c    32004 sy_sounds music 19 8000
+19ec1687    88204 sy_sounds music 19 22050
+74bb910c   176404 sy_sounds music 19 44100
+c924eab1    32004 sy_sounds music 20 8000
+d1f35eec    88204 sy_sounds music 20 22050
+9eeafbd6   176404 sy_sounds music 20 44100
+3fd545f2    24004 sy_sounds music 21 8000
+a186c803    66154 sy_sounds music 21 22050
+65a7a4d9   132304 sy_sounds music 21 44100
+57b5c265    24004 sy_sounds music 22 8000
+39b6f98b    66154 sy_sounds music 22 22050
+94c0d9e1   132304 sy_sounds music 22 44100
+8605aa06    76804 sy_sounds music 23 8000
+7b49e736   211684 sy_sounds music 23 22050
+f73bd9a3   423364 sy_sounds music 23 44100
+ec7ac231     8462 sy_sounds music 24 8000
+3262fb1f    23318 sy_sounds music 24 22050
+2de8ad6d    46636 sy_sounds music 24 44100
+b7750010     8004 sy_sounds music 25 8000
+0f4c8385    22054 sy_sounds music 25 22050
+c7f27541    44104 sy_sounds music 25 44100
+b015c241    39408 sy_sounds music 26 8000
+d92fc2a1   108610 sy_sounds music 26 22050
+f159c4e0   217218 sy_sounds music 26 44100
+b015c241    39408 sy_sounds music 27 8000
+d92fc2a1   108610 sy_sounds music 27 22050
+f159c4e0   217218 sy_sounds music 27 44100
 209b1cd8      324 test_chip_sounds
 2e435899    56896 test_chip_sounds mixer 8000 mono
 08d14902   113792 test_chip_sounds mixer 8000 stereo

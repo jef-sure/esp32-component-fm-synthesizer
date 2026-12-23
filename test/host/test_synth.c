@@ -2,7 +2,8 @@
  * The synthesizers of music (make_sounds.py), sample by sample against references worked out here: FM's sine
  * operator (its tables made again from their formulas, and near a true sine), a carrier modulated by a modulator with
  * feedback, the envelope (the attack's curve, the decay to the sustain, the release), the waves, the additive
- * connection, a percussive envelope, the key scale level; the NES's pulse of four duties, its triangle's staircase, its
+ * connection, a percussive envelope, the key scale level; beyond the OPL2 the hold, the fade, a frequency between and
+ * one of its own, the velocity, an instrument's own LFO, and the OPL2's settings the same beside them; the NES's pulse of four duties, its triangle's staircase, its
  * noise of two modes, its 16 levels of volume, a note below its timer's reach; a chip song cut by its tail; the
  * project's synthesizer and a song's own; a set's instrument; a song played alone (fm_synth.h) the same as in the
  * mixer. Built with every synthesizer (as fm_synth_use(chip nes fm)); built with the chip alone (test_synth_chip), a
@@ -79,6 +80,24 @@ static uint32_t fm_step(uint64_t f16, int mult2, uint32_t rate)
 static uint32_t at_a4(uint32_t ms, uint32_t rate)
 {
     return (uint32_t)(((uint64_t)(ms * rate / 1000) * 46341) >> 16);
+}
+
+/* A song's first note (o4 a) as its own LFO of so many Hz makes it: plain for the delay, then the pitch up first, so many cents either
+ * way, the level down by so many quarters of a dB and back; n samples of out against it. */
+static bool own_lfo(uint32_t rate, int hz, int delay_ms, int cents, int quarters, int n)
+{
+    const uint32_t step = fm_step(A4, 2, rate), slow = (uint32_t)(((uint64_t)hz << 32) / rate);
+    uint32_t       phase = 0, l = 0, wait = (uint32_t)((uint64_t)delay_ms * rate / 1000);
+    for (int i = 0; i < n; ++i) {
+        const uint32_t a = l >> 16, v = (l + (1u << 30)) >> 16;
+        const int32_t  vib = 2 * (int32_t)(v < 32768 ? v : 65535 - v) - 32767;
+        const uint32_t am  = ((a < 32768 ? a : 65535 - a) * (uint32_t)(quarters * 85 / 4)) >> 16;
+        if (out[i] != op(0, (int32_t)(phase >> 22), (int32_t)am) * 8192 >> 12) return false;
+        phase += step + (uint32_t)(((int64_t)step * vib * (cents * 265 / 7)) >> 31);
+        if (wait) --wait;
+        else l += slow;
+    }
+    return true;
 }
 
 int main(int argc, char **argv)
@@ -421,6 +440,123 @@ int main(int argc, char **argv)
         int       peak = 0;
         for (int i = 0; i < 2000; ++i) peak = abs(out[i]) > peak ? abs(out[i]) : peak;
         CHECK(n > 11025 && peak > 2000);
+    }
+
+    /* held at the top 40 ms (at a4 a 2^(-2/4) of it), then down at the decay's pace to 93 dB, where nothing is heard */
+    {
+        const uint32_t rate = 8000, step = fm_step(A4, 2, rate), decay = QUIET / at_a4(100, rate), hold = at_a4(40, rate);
+        size_t         size;
+        CHECK(song_of(SY_MUSIC_FM_HOLD, &size)[4] == 3);
+        play(SY_MUSIC_FM_HOLD, rate, 16000);
+        uint32_t env  = 0;
+        bool     same = true;
+        for (uint32_t i = 0; i < 16000; ++i) {
+            if (i >= hold) env = env + decay >= 496u << 16 ? 496u << 16 : env + decay;
+            same &= out[i] == op(0, (int32_t)((i * step) >> 22), (int32_t)(env >> 16) << 3) * 8192 >> 12;
+        }
+        CHECK(same && hold == 226);
+    }
+
+    /* the fade: as the percussive one, whose release is of the same time */
+    {
+        play(SY_MUSIC_FM_PERC, 8000, 16000);
+        memcpy(alone, out, 16000 * sizeof(out[0]));
+        play(SY_MUSIC_FM_FADE, 8000, 16000);
+        CHECK(memcmp(out, alone, 16000 * sizeof(out[0])) == 0 && out[1005] != 0);
+    }
+
+    /* 660 Hz, 440 Hz and 50 cents, 100 Hz on two notes: a quarter each, from the phase 0 */
+    {
+        const uint32_t rate  = 22050;
+        const double   hz[4] = {660, 440 * pow(2, 50 / 1200.0), 100, 100};
+        play(SY_MUSIC_FM_RATIO, rate, 2 * (int)rate);
+        int far = 0;
+        for (int i = 0; i < 2 * (int)rate; ++i) {
+            const int note = (int)((int64_t)i * 2 / rate), from = (note * (int)rate + 1) / 2;
+            const int d    = abs(out[i] - (int)lround(8190 * sin(2 * M_PI * hz[note] * (i - from) / rate)));
+            far            = d > far ? d : far;
+        }
+        CHECK(far < 110); /* the steps of the tables' phase, 1024 a turn, and its rounding over half a second */
+    }
+
+    /* the velocity: the modulator 8 of 0.1875 dB quieter a step of v, the carrier 4, beside the loudness of v itself */
+    {
+        const uint32_t rate = 8000, step = fm_step(A4, 2, rate);
+        play(SY_MUSIC_FM_VELOCITY, rate, 12000);
+        bool same = true;
+        for (int i = 0; i < 12000; ++i) {
+            const int     v = 15 - 5 * (i / 4000), amp = (8192 * v * 15 + 112) / 225;
+            const int32_t phase = (int32_t)((uint32_t)(i % 4000 * step) >> 22), mod = op(0, phase, (40 + 8 * (15 - v)) << 3);
+            same &= out[i] == op(0, phase + mod, (4 * (15 - v)) << 3) * amp >> 12;
+        }
+        CHECK(same);
+    }
+
+    /* its own LFO, 5 Hz: 100 ms of the plain note, then the pitch up first, 50 cents either way, the level down by 6 dB and
+     * back; on through the note joined to it, from its start with the next */
+    {
+        const uint32_t rate = 22050;
+        play(SY_MUSIC_FM_OWN_LFO, rate, 3 * (int)rate / 2);
+        CHECK(own_lfo(rate, 5, 100, 50, 24, (int)rate / 2));
+        CHECK(memcmp(out, out + rate, (rate / 2 - 1) * sizeof(out[0])) == 0); /* the third note as the first */
+        /* the loudest of 5 ms: whole at the start of the first, 6 dB down half a turn after its delay, and so in the joined one */
+        int peak[4] = {0};
+        const int at[4] = {(int)rate / 20, (int)rate / 5, (int)rate * 3 / 5, (int)rate / 2};
+        for (int k = 0; k < 4; ++k)
+            for (int i = at[k] - 55; i < at[k] + 55; ++i) peak[k] = abs(out[i]) > peak[k] ? abs(out[i]) : peak[k];
+        CHECK(peak[0] > 8100 && abs(peak[1] - 4096) < 200 && abs(peak[2] - 4096) < 200 && peak[3] > 7600);
+    }
+
+    /* the deepest LFO, 100 cents and 24 dB, after a delay of 77175 samples */
+    CHECK(play(SY_MUSIC_FM_DEEP_LFO, 22050, 100000) == 100000 && own_lfo(22050, 2, 3500, 100, 96, 100000));
+
+    /* held until the note is over, then down by the release; a fade of no time leaves nothing past the note's start */
+    {
+        const int n = play(SY_MUSIC_FM_REL, 8000, 20000);
+        memcpy(alone, out, (size_t)n * sizeof(out[0]));
+        CHECK(play(SY_MUSIC_FM_HOLD_NEVER, 8000, 20000) == n && memcmp(out, alone, (size_t)n * sizeof(out[0])) == 0);
+        play(SY_MUSIC_FM_FADE_0, 8000, 4000);
+        bool quiet = true;
+        for (int i = 2; i < 4000; ++i) quiet &= out[i] == 0;
+        CHECK(quiet);
+    }
+
+    /* the OPL2's settings in a song of version 3: the samples as in one of version 2; a song by itself, however it is cut */
+    {
+        size_t         size;
+        const int      n = play(SY_MUSIC_FM_OLD, 22050, 100000);
+        const uint8_t *s = song_of(SY_MUSIC_FM_OLD, &size);
+        CHECK(s[4] == 2 && n > 22050 && fm_synth_music_render(s, size, 22050, alone, 100000) == (size_t)n);
+        CHECK(memcmp(out, alone, (size_t)n * sizeof(out[0])) == 0);
+        s = song_of(SY_MUSIC_FM_OLD_IN_3, &size);
+        CHECK(s[4] == 3 && fm_synth_music_render(s, size, 22050, alone, 100000) == (size_t)n);
+        CHECK(memcmp(out, alone, (size_t)n * sizeof(out[0])) == 0);
+        const int cut[] = {SY_MUSIC_FM_HOLD, SY_MUSIC_FM_OWN_LFO, SY_MUSIC_FM_VELOCITY};
+        for (int i = 0; i < 3; ++i) {
+            const int k = play(cut[i], 11025, 100000);
+            s           = song_of(cut[i], &size);
+            CHECK(fm_synth_music_render(s, size, 11025, alone, 100000) == (size_t)k && memcmp(out, alone, (size_t)k * sizeof(out[0])) == 0);
+        }
+        /* version 3 is FM's, of two operators; there is no version 4 */
+        uint8_t *bad = malloc(size);
+        memcpy(bad, s, size);
+        CHECK(fm_synth_song_check(bad, size) == 0);
+        /* cut short inside its head, its instruments or its channels: each in a piece of its own, read no further than it goes */
+        bool refused = true;
+        for (size_t to = 0; to < 14 + 56 * (size_t)s[7] + 8 * (size_t)s[6]; ++to) {
+            uint8_t *part = malloc(to ? to : 1);
+            memcpy(part, s, to);
+            refused &= fm_synth_song_check(part, to) == 1;
+            free(part);
+        }
+        CHECK(refused);
+        bad[14 + 56 + 3] = 4;
+        CHECK(fm_synth_song_check(bad, size) == 1);
+        bad[14 + 56 + 3] = 2, bad[10] = FM_SYNTH_IS_NES;
+        CHECK(fm_synth_song_check(bad, size) == 1);
+        bad[10] = FM_SYNTH_IS_FM, bad[4] = 4;
+        CHECK(fm_synth_song_check(bad, size) == 1);
+        free(bad);
     }
 
     /* a song whose head is wrong: its synthesizer none of the three; the blob refused */

@@ -234,21 +234,21 @@ Code and tables in flash, for the ESP32, built by ESP-IDF 6.0.1 with its default
 
 | synthesizers | the whole component, bytes |
 |---|---|
-| `fm` | 10138 |
-| `chip` | 6830 |
-| `nes` | 7338 |
-| `chip nes fm` | 11878 |
+| `fm` | 11129 |
+| `chip` | 6939 |
+| `nes` | 7437 |
+| `chip nes fm` | 12870 |
 
-2.5 KB of each is the mixer. The firmware of chimes takes 203 KB, most of it ESP-IDF; 10.5 KB are its two
+2.5 KB of each is the mixer. The firmware of chimes takes 204 KB, most of it ESP-IDF; 10.5 KB are its two
 recorded sounds and the melody, and the melody of 24 seconds is 518 bytes of that.
 
-RAM: 28 bytes for the mixer, 60 for each sound that can play at once, and for the music 84 bytes and 64 more for
-each channel of the largest song. For the program above that is 544 bytes, plus a FreeRTOS mutex and
+RAM: 28 bytes for the mixer, 60 for each sound that can play at once, and for the music 84 bytes and 76 more for
+each channel of the largest song. For the program above that is 580 bytes, plus a FreeRTOS mutex and
 the stack and buffers of the task that sends the samples. Without `fm` in the firmware the music takes 68
 bytes and 36 for each channel.
 
 Processor time is an estimate from the number of instructions, not a measurement on a chip: about 130
-instructions for each sample of an `fm` channel, up to 200 with vibrato, and about 40 for `chip` and `nes`.
+instructions for each sample of an `fm` channel, up to 270 with vibrato and tremolo, and about 40 for `chip` and `nes`.
 Four `fm` channels at 22050 Hz are 11 million instructions a second, 5% of one core at 240 MHz if every instruction took one
 cycle. Waiting for the flash adds to this.
 

@@ -445,13 +445,13 @@ depend on `fm_synth_use()`:
 
 | synthesizers | the music, bytes |
 |---|---|
-| `fm` | 7346 |
-| `chip` | 4038 |
-| `nes` | 4546 |
-| `chip nes fm` | 9086 |
+| `fm` | 8337 |
+| `chip` | 4147 |
+| `nes` | 4645 |
+| `chip nes fm` | 10078 |
 
 The mixer adds 2557 bytes and the start on FreeRTOS 235. In a song a note takes 2 or 3 bytes, an instrument 28 bytes on
-`fm` and 10 on the other two. A recording takes 4 bits a sample in ADPCM, 8 in `pcm8`.
+`fm` (56 in a song that uses a setting the OPL2 does not have) and 10 on the other two. A recording takes 4 bits a sample in ADPCM, 8 in `pcm8`.
 
 RAM, by the sizes of the structures on a 32-bit chip:
 
@@ -459,7 +459,7 @@ RAM, by the sizes of the structures on a 32-bit chip:
 |---|---|
 | the mixer, `fm_synth_mixer_t` | 28 |
 | each voice | 60 |
-| the music, with `fm` in the firmware | 84, and 64 for each channel of the largest song |
+| the music, with `fm` in the firmware | 84, and 76 for each channel of the largest song |
 | the music, without `fm` | 68, and 36 for each channel |
 
 Voices and the state of the music are allocated once, when the sound is opened. If the folder has no songs, nothing is allocated for the music.
@@ -471,7 +471,7 @@ The second column was measured on a desktop computer; it only shows how the synt
 |---|---|---|
 | `chip` | 40 | 2.0 |
 | `nes` | 40 | 2.5 |
-| `fm` | 130, or 200 with vibrato | 7.0, or 10.7 with vibrato and tremolo |
+| `fm` | 130, or 270 with vibrato and tremolo | 6.6, or 11.5 with vibrato and tremolo |
 
 At 22050 Hz four channels are 3.5 million instructions a second on `chip` and `nes` and 11 million on `fm`. With one instruction a cycle
 that is 1.5% and 5% of an ESP32 core at 240 MHz; waiting for the flash adds to it. Channels that are silent are not computed.

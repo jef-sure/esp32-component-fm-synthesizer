@@ -8,7 +8,8 @@ Run: make_sounds.py <out dir>.
                       beside them
     sy_sounds         the synthesizers (test_synth.c): songs of one note or a few on FM (a sine, a modulated carrier
                       with feedback, the envelope, the waves, the additive connection, a percussive envelope, the key
-                      scale level), on the NES (the pulse's four duties, the triangle, the noise's two modes, the
+                      scale level; the hold, the fade, frequencies between and fixed, the velocity, an LFO of its
+                      own, old settings in a song of version 3), on the NES (the pulse's four duties, the triangle, the noise's two modes, the
                       volume's 16 levels, a note below the timer's reach), a chip song with a tail, the synthesizer
                       given and a song's own, a set's instrument
     test_chip_sounds, test_fm_sounds, test_nes_sounds
@@ -137,6 +138,29 @@ sy.add_music("project_nes", "@1 = square 75%\nA t120 o4 @1 a4\n", synth="nes")
 sy.add_music("own_chip", "#synth chip\nA t120 o4 a4\n", synth="nes")
 # a set's instrument by its name
 sy.add_music("set_piano", "#synth fm\n#set msx-music\nA t120 o4 @piano a4\n")
+# beyond the OPL2, songs of version 3. Held at the top 40 ms, then down at the decay's pace into silence
+sy.add_music("fm_hold", "#synth fm\n@1 = fm car(hold 40 decay 100 sustain 0)\nA t120 o4 @1 a1\n")
+# the fade from the sustain: at 500 ms what fm_perc is by its release
+sy.add_music("fm_fade", "#synth fm\n@1 = fm car(decay 100 sustain 12 fade 500)\nA t120 o4 @1 a1\n")
+# frequencies: 1.5 of the note's, 50 cents up, 100 Hz whatever the note
+sy.add_music("fm_ratio", "#synth fm\n@1 = fm car(mult 1.5)\n@2 = fm car(detune 50)\n@3 = fm car(freq 100)\nA t120 o4 @1 a4 @2 a4 @3 a4 o6 c4\n")
+# the velocity: the modulator quieter by 1.5 dB a step of v, the carrier by 0.75: at v15, v10, v5
+sy.add_music("fm_velocity", "#synth fm\n@1 = fm mod(level 10 velocity 4) car(velocity 2)\nA t120 o4 @1 a4 v10 a4 v5 a4\n")
+# an LFO of its own, 5 Hz after 100 ms: from its start with a new note, on through a joined one
+sy.add_music("fm_own_lfo", "#synth fm\n@1 = fm car(vibrato 50 tremolo 6) lfo 5 delay 100\nA t120 o4 @1 a4&b4 a4\n")
+# the deepest, 2 Hz, after 3.5 s
+sy.add_music("fm_deep_lfo", "#synth fm\n@1 = fm car(vibrato 100 tremolo 24) lfo 2 delay 3500\nA t50 o4 @1 a1\n")
+# held at the top until the note is over, then the release: as fm_rel; a fade of no time: silent past the start
+sy.add_music("fm_hold_never", "#synth fm\n@1 = fm car(hold never decay 10 sustain 0 release 50)\nA t120 o4 @1 a4\n")
+sy.add_music("fm_fade_0", "#synth fm\n@1 = fm car(fade 0)\nA t120 o4 @1 a4\n")
+# every setting of the OPL2, alone and beside an instrument that makes the song version 3
+OLD = """#synth fm
+@1 = fm mod(mult 3 level 12 ksl 3 attack 5 decay 200 sustain 9 release 60 feedback 5 ksr vibrato percussive) car(mult 0.5 ksl 1.5 attack 20 decay 900 sustain 12 release 90 wave abs-sine tremolo) volume 13
+@2 = fm mod(attack 9 decay 90 sustain 4 release 40 tremolo) car(mult 15 level 9 decay never release 200 vibrato percussive) connect add
+"""
+OLD_NOTES = "A t150 l8 o3 @1 a v9 c+ >e&f @2 g v15 <<b4 r8 @1 c2\nB o5 l4 @2 q6 c d @1 e f\n"
+sy.add_music("fm_old", OLD + OLD_NOTES)
+sy.add_music("fm_old_in_3", OLD + "@3 = fm car(hold 1)\n" + OLD_NOTES)
 write(sy, "SY")
 
 # ---- the mixer's sounds and a song of each synthesizer beside them

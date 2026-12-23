@@ -55,6 +55,18 @@ level 0, ksl 0, attack 0, decay 0, sustain 15, release 0, sine; no mod():
 the modulator is silent, the carrier a sine. Then connect fm (the modulator
 into the carrier's phase, unless said) or add (both heard), volume 0..15.
 
+What the OPL2 has not: an operator's mult of any number from 0.1 to 31;
+detune, cents (-100..100) off it; freq, 1..20000 Hz whatever the note, in
+place of mult (nothing above half the sample rate is heard); velocity 0..7: quieter by so many times 0.375 dB for each step
+of the channel's v below 15 (the modulator: a softer note is duller); hold,
+ms at the top between the attack and the decay; fade, ms of a fall of 96 dB,
+at which it goes on falling from its sustain while the note sounds;
+vibrato 1..100, its depth in cents; tremolo 0.25..24, its depth in dB by
+quarters. An instrument's lfo, 0.1..20 Hz: the pace of its vibrato and
+tremolo, which then begin with each note, delay ms after its start. A song
+where an instrument has any of these is version 3 below; without them its
+bytes are as they were.
+
 @0, if neither the text nor its set defines it, is a plain square of 50%
 (chip, NES) or a sine (FM).
 
@@ -102,6 +114,13 @@ Then:
         ksl u8 (0 none, 1 1.5, 2 3, 3 6 dB an octave), flags u8 (1 percussive, 2 ksr,
         4 vibrato, 8 tremolo), wave u8 (0 sine, 1 half-sine, 2 abs-sine, 3 quarter-sine),
         sustain u8 (0..15, 15 the top), attack u16, decay u16, release u16 (ms; 0xFFFF never)
+Version 3 (FM alone), its head as version 2's, its instruments 56 bytes each:
+        connect u8, volume u8, feedback u8, operators u8 (2), lfo u16 (0.01 Hz; 0: the song's
+        two, as above), delay u16 (ms), then the modulator and the carrier, 24 bytes each:
+        frequency u32 (to the note's * 65536, or Hz * 65536), level u8, ksl u8, flags u8
+        (1 its frequency in Hz, 2 ksr), wave u8, sustain u8, velocity u8, vibrato u8 (cents),
+        tremolo u8 (0.25 dB), attack u16, hold u16, decay u16, fade u16 (0xFFFF: held),
+        release u16, 0 u16
     channels, 8 bytes each: start u32, loop u32 (0xFFFFFFFF: none), offsets from the song's start
     the channels' events:
         0x00..0x7F len    a note: its MIDI number (69: o4 a), its length in ticks
@@ -125,7 +144,7 @@ import struct
 import sys
 
 MAGIC = 0x554D4744  # "DGMU"
-VERSION = 1
+VERSION = 1  # the plain chip's; 2 and 3 have a synthesizer
 TICKS = 192  # a whole note
 CHANNELS = "ABCDEFGH"
 SYNTHS = {"chip": 0, "nes": 1, "fm": 2}
@@ -139,10 +158,12 @@ LONGEST = 32767
 DEFAULT = (2, 15, 0, 0, 15, 0)  # wave, volume, attack, decay, sustain, release
 NO_TAIL = 0xFFFF
 NEVER = 0xFFFF  # an FM stage's time: it does not move
-MULTS = {"0.5": 1, **{str(n): 2 * n for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15)}}
+MULTS = {"0.5": 1, **{str(n): 2 * n for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15)}}  # the OPL2's
+HALVES = {float(n): halves for n, halves in MULTS.items()}
 KSL = {"0": 0, "1.5": 1, "3": 2, "6": 3}
 FM_WAVES = {"sine": 0, "half-sine": 1, "abs-sine": 2, "quarter-sine": 3}
 FM_FLAGS = {"percussive": 1, "ksr": 2, "vibrato": 4, "tremolo": 8}
+NUMBER = r"[0-9]+(\.[0-9]+)?"
 SETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "music_sets")
 NAME = r"[a-z][a-z0-9_-]*"
 
@@ -165,26 +186,43 @@ def _at(line, col):
 
 
 class FM:
-    """An instrument of FM: its connection, volume, feedback and two operators (dicts of their settings)."""
+    """An instrument of FM: its connection, volume, feedback, LFO and two operators (dicts of their settings)."""
 
-    OP = {"mult": 2, "level": 0, "ksl": 0, "flags": 0, "wave": 0, "sustain": 15, "attack": 0, "decay": 0, "release": 0}
+    # ratio: to the note's frequency; hz: a frequency of its own (None: by the ratio); vibrato in cents, tremolo in quarters of a dB
+    OP = {"ratio": 1.0, "detune": 0, "hz": None, "level": 0, "ksl": 0, "percussive": False, "ksr": False, "wave": 0, "sustain": 15, "velocity": 0,
+          "vibrato": 0, "tremolo": 0, "attack": 0, "hold": 0, "decay": 0, "fade": NEVER, "release": 0}
 
-    def __init__(self, connect=0, volume=15, feedback=0, mod=None, car=None):
-        self.connect, self.volume, self.feedback = connect, volume, feedback
+    def __init__(self, connect=0, volume=15, feedback=0, mod=None, car=None, lfo=0, delay=0):
+        self.connect, self.volume, self.feedback, self.lfo, self.delay = connect, volume, feedback, lfo, delay
         self.mod = dict(self.OP, attack=NEVER) if mod is None else dict(self.OP, **mod)  # none: a silent modulator
         self.car = dict(self.OP, **(car or {}))
 
-    def bytes(self):
+    def beyond_opl2(self):
+        """Whether it has a setting that only version 3 of a song keeps."""
+        return bool(self.lfo) or any(o["ratio"] not in HALVES or o["detune"] or o["hz"] is not None or o["velocity"] or o["hold"] or o["fade"] != NEVER
+                                     or o["vibrato"] not in (0, 7) or o["tremolo"] not in (0, 4) for o in (self.mod, self.car))
+
+    def bytes(self, version=2):
+        if version == 3:
+            out = struct.pack("<BBBBHH", self.connect, self.volume, self.feedback, 2, self.lfo, self.delay)
+            for o in (self.mod, self.car):
+                hz = o["hz"] is not None
+                frequency = round((o["hz"] if hz else o["ratio"] * 2 ** (o["detune"] / 1200)) * 65536)
+                out += struct.pack("<IBBBBBBBBHHHHHH", frequency, o["level"], o["ksl"], hz | o["ksr"] << 1, o["wave"], o["sustain"], o["velocity"],
+                                   o["vibrato"], o["tremolo"], o["attack"], o["hold"], o["decay"], o["release"] if o["percussive"] else o["fade"],
+                                   o["release"], 0)
+            return out
         out = struct.pack("<BBBB", self.connect, self.volume, self.feedback, 0)
         for o in (self.mod, self.car):
-            out += struct.pack("<BBBBBBHHH", o["mult"], o["level"], o["ksl"], o["flags"], o["wave"], o["sustain"], o["attack"], o["decay"], o["release"])
+            flags = o["percussive"] | o["ksr"] << 1 | bool(o["vibrato"]) << 2 | bool(o["tremolo"]) << 3
+            out += struct.pack("<BBBBBBHHH", HALVES[o["ratio"]], o["level"], o["ksl"], flags, o["wave"], o["sustain"], o["attack"], o["decay"], o["release"])
         return out
 
     def __eq__(self, other):
-        return isinstance(other, FM) and self.bytes() == other.bytes()
+        return isinstance(other, FM) and self.bytes(3) == other.bytes(3)
 
     def __hash__(self):
-        return hash(self.bytes())
+        return hash(self.bytes(3))
 
 
 def _tone(words, line, col, synth):
@@ -236,7 +274,7 @@ def _fm(text, line, col):
     if not tokens or tokens[0][0].lower() != "fm":
         raise MusicError(f"{_at(line, tokens[0][1] if tokens else col)}: an instrument of FM: fm mod(...) car(...) connect fm volume 15 "
                          "(FM is the synthesizer when a song and its project name none: #synth chip or nes for square, triangle, noise)")
-    i, ops, own, seen = 1, {}, {"connect": 0, "volume": 15}, set()
+    i, ops, own, seen = 1, {}, {"connect": 0, "volume": 15, "lfo": 0, "delay": 0}, {}
 
     def number(key, low, high, k):
         if k >= len(tokens):
@@ -260,48 +298,94 @@ def _fm(text, line, col):
                 raise MusicError(f"{_at(line, tokens[i + 1][1])}: a ( without its )")
             ops[word] = _fm_op(tokens[i + 2:j], word, line)
             i = j + 1
-        elif word in ("connect", "volume"):
+        elif word in own:
             if word in seen:
                 raise MusicError(f"{_at(line, wc)}: {word} once")
-            seen.add(word)
+            seen[word] = wc
             if word == "connect":
                 if i + 1 >= len(tokens) or tokens[i + 1][0].lower() not in ("fm", "add"):
                     raise MusicError(f"{_at(line, tokens[min(i + 1, len(tokens) - 1)][1])}: connect fm (the modulator into the carrier) or add (both heard)")
                 own["connect"] = 0 if tokens[i + 1][0].lower() == "fm" else 1
-            else:
+            elif word == "volume":
                 own["volume"] = number("volume", 0, 15, i + 1)
+            elif i + 1 >= len(tokens):
+                raise MusicError(f"{_at(line, wc)}: {word} <number>")
+            else:
+                text, vc = tokens[i + 1][0].lower(), tokens[i + 1][1]
+                own[word] = _ms("delay", text, line, vc, False) if word == "delay" else round(100 * _between("lfo", text, 0.1, 20, " (Hz)", line, vc))
             i += 2
         else:
-            raise MusicError(f"{_at(line, wc)}: '{tokens[i][0]}': mod(...), car(...), connect or volume")
+            raise MusicError(f"{_at(line, wc)}: '{tokens[i][0]}': mod(...), car(...), connect, volume, lfo or delay")
+    if "delay" in seen and "lfo" not in seen:
+        raise MusicError(f"{_at(line, seen['delay'])}: delay is of the instrument's own vibrato and tremolo: lfo <Hz> too")
+    if "lfo" in seen and not any(o.get("vibrato") or o.get("tremolo") for o in ops.values()):
+        raise MusicError(f"{_at(line, seen['lfo'])}: lfo is the pace of vibrato and tremolo: neither operator has one")
     mod = ops.get("mod")
     feedback = mod.pop("feedback", 0) if mod else 0
-    return FM(own["connect"], own["volume"], feedback, mod, ops.get("car"))
+    return FM(own["connect"], own["volume"], feedback, mod, ops.get("car"), own["lfo"], own["delay"])
+
+
+def _between(key, text, low, high, unit, line, col):
+    """A number with a fraction, low..high."""
+    if not re.fullmatch(NUMBER, text) or not low <= float(text) <= high:
+        raise MusicError(f"{_at(line, col)}: {key} {low}..{high}{unit}, not {text}")
+    return float(text)
+
+
+def _ms(key, text, line, col, never=True):
+    """A time in ms, or never."""
+    m = re.fullmatch(r"([0-9]+)(ms)?", text)
+    if never and text == "never":
+        return NEVER
+    if not m or int(m.group(1)) >= NEVER:
+        raise MusicError(f"{_at(line, col)}: {key} 0..65534 (ms){' or never' if never else ''}, not {text}")
+    return int(m.group(1))
 
 
 def _fm_op(tokens, which, line):
     """The settings of an operator: {key: value} as the song's bytes keep them."""
-    out, seen, i = {}, set(), 0
-    keys = ["mult", "level", "ksl", "attack", "decay", "sustain", "release", "wave"] + (["feedback"] if which == "mod" else [])
+    out, seen, i = {}, {}, 0
+    keys = ["mult", "detune", "freq", "level", "velocity", "ksl", "attack", "hold", "decay", "sustain", "fade", "release", "wave"]
+    keys += ["feedback"] if which == "mod" else []
     while i < len(tokens):
         word, wc = tokens[i][0].lower(), tokens[i][1]
         if word in FM_FLAGS:
             if word in seen:
                 raise MusicError(f"{_at(line, wc)}: {word} once")
-            seen.add(word)
-            out["flags"] = out.get("flags", 0) | FM_FLAGS[word]
+            seen[word] = wc
             i += 1
+            if word in ("percussive", "ksr"):
+                out[word] = True
+            elif i < len(tokens) and re.match(r"[0-9.+-]", tokens[i][0]):  # how deep; unsaid, as the OPL2's
+                text, vc = tokens[i]
+                if word == "vibrato":
+                    if not re.fullmatch(r"[0-9]+", text) or not 1 <= int(text) <= 100:
+                        raise MusicError(f"{_at(line, vc)}: vibrato 1..100 (cents), not {text}")
+                    out[word] = int(text)
+                else:
+                    out[word] = _between("tremolo", text, 0.25, 24, " (dB, by 0.25)", line, vc) * 4
+                    if out[word] != int(out[word]):
+                        raise MusicError(f"{_at(line, vc)}: tremolo 0.25..24 (dB, by 0.25), not {text}")
+                    out[word] = int(out[word])
+                i += 1
+            else:
+                out[word] = {"vibrato": 7, "tremolo": 4}[word]
             continue
         if word not in keys or word in seen:
             fb = "" if which == "mod" else " (feedback is the modulator's)" if word == "feedback" else ""
             raise MusicError(f"{_at(line, wc)}: '{tokens[i][0]}': {', '.join(keys)}, or {', '.join(FM_FLAGS)}; once each{fb}")
-        seen.add(word)
+        seen[word] = wc
         if i + 1 >= len(tokens):
             raise MusicError(f"{_at(line, wc)}: {word} <value>")
         text, vc = tokens[i + 1][0].lower(), tokens[i + 1][1]
         if word == "mult":
-            if text not in MULTS:
-                raise MusicError(f"{_at(line, vc)}: mult 0.5, 1..10, 12 or 15 (the OPL2's), not {text}")
-            out["mult"] = MULTS[text]
+            out["ratio"] = _between("mult", text, 0.1, 31, "", line, vc)
+        elif word == "freq":
+            out["hz"] = _between("freq", text, 1, 20000, " (Hz)", line, vc)
+        elif word == "detune":
+            if not re.fullmatch(r"[+-]?[0-9]+", text) or abs(int(text)) > 100:
+                raise MusicError(f"{_at(line, vc)}: detune -100..100 (cents), not {text}")
+            out["detune"] = int(text)
         elif word == "ksl":
             if text not in KSL:
                 raise MusicError(f"{_at(line, vc)}: ksl 0, 1.5, 3 or 6 (dB an octave), not {text}")
@@ -310,20 +394,18 @@ def _fm_op(tokens, which, line):
             if text not in FM_WAVES:
                 raise MusicError(f"{_at(line, vc)}: wave sine, half-sine, abs-sine or quarter-sine, not {text}")
             out["wave"] = FM_WAVES[text]
-        elif word in ("attack", "decay", "release"):
-            m = re.fullmatch(r"([0-9]+)(ms)?", text)
-            if text == "never":
-                out[word] = NEVER
-            elif not m or int(m.group(1)) >= NEVER:
-                raise MusicError(f"{_at(line, vc)}: {word} 0..65534 (ms) or never, not {text}")
-            else:
-                out[word] = int(m.group(1))
+        elif word in ("attack", "hold", "decay", "fade", "release"):
+            out[word] = _ms(word, text, line, vc)
         else:
-            high = {"level": 63, "sustain": 15, "feedback": 7}[word]
+            high = {"level": 63, "velocity": 7, "sustain": 15, "feedback": 7}[word]
             if not re.fullmatch(r"[0-9]+", text) or int(text) > high:
                 raise MusicError(f"{_at(line, vc)}: {word} 0..{high}, not {text}")
             out[word] = int(text)
         i += 2
+    for word, other, why in (("freq", "mult", "its frequency is one or the other"), ("freq", "detune", "a frequency of its own has nothing to be off"),
+                             ("fade", "percussive", "percussive is a fade at the pace of the release")):
+        if word in seen and other in seen:
+            raise MusicError(f"{_at(line, max(seen[word], seen[other]))}: {word} and {other} together: {why}")
     return out
 
 
@@ -551,10 +633,10 @@ def _length(n):
     return bytes([n]) if n < 128 else bytes([0x80 | n >> 8, n & 0xFF])
 
 
-def _record(instrument):
-    """An instrument's bytes in the song."""
+def _record(instrument, version):
+    """An instrument's bytes in a song of a version."""
     if isinstance(instrument, FM):
-        return instrument.bytes()
+        return instrument.bytes(version)
     w, v, a, d, s, r = instrument
     return struct.pack("<BBBBHHH", w, v, s, 0, a, d, r)
 
@@ -671,11 +753,12 @@ def assemble(text, synth=None, sets=None):
         code.append(END)
         streams[k_stream] = (bytes(code), loop)
     tail = int(said["tail"][0].rstrip("ms")) if "tail" in said else NO_TAIL
-    if song_synth == "chip" and tail == NO_TAIL:
-        head = struct.pack("<IHBBH", MAGIC, 1, len(channel_names), len(table), 120)
+    version = 3 if any(isinstance(i, FM) and i.beyond_opl2() for i in table) else VERSION if song_synth == "chip" and tail == NO_TAIL else 2
+    if version == VERSION:
+        head = struct.pack("<IHBBH", MAGIC, version, len(channel_names), len(table), 120)
     else:
-        head = struct.pack("<IHBBHBBH", MAGIC, 2, len(channel_names), len(table), 120, SYNTHS[song_synth], 0, tail)
-    head += b"".join(_record(i) for i in table)
+        head = struct.pack("<IHBBHBBH", MAGIC, version, len(channel_names), len(table), 120, SYNTHS[song_synth], 0, tail)
+    head += b"".join(_record(i, version) for i in table)
     at = len(head) + 8 * len(streams)
     chans = b""
     for code, loop in streams:
