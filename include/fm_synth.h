@@ -17,7 +17,7 @@ extern "C" {
  *   chip  a square of 12.5, 25 or 50%, a triangle, noise; each with an envelope (attack, decay, sustain, release);
  *   nes   as the NES's 2A03: a pulse of 12.5, 25, 50 or 75%, the triangle as its staircase of 32 steps, noise of its
  *         period table in its two modes (long, short); the envelope as the chip's, at the chip's 16 levels of volume.
- * All in whole numbers, sample by sample: the same song at the same rate is the same samples everywhere.
+ * All in whole numbers: the same song at the same rate is the same samples everywhere.
  *
  * Which of them a build carries is the program's choice (fm_synth_use(chip fm) of project_include.cmake, or
  * FM_SYNTH_<NAME>=1 among the definitions of a build for the computer): FM_SYNTH_CHIP, _NES, _FM, 1 or 0. None said:

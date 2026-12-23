@@ -32,7 +32,7 @@ extern "C" {
  * Music by notes lies in the same blob, after the sounds (SOUNDS version 2; a blob without music keeps version 1):
  * each music a song of channels, instruments and their notes. The mixer plays one at a time beside the voices, never
  * on one: it synthesizes its channels on the song's synthesizer (FM's two operators; the chip's square, triangle and
- * noise; the NES's: fm_synth.h) sample by sample, in whole numbers, at the output's rate, and adds them to the stream;
+ * noise; the NES's: fm_synth.h) in whole numbers, at the output's rate, and adds them to the stream;
  * no sound takes its place and stopping the sounds (fm_synth_mixer_stop, -1 too) leaves it. A music goes round from
  * its loop point, or ends. One music gives way to another at once or by a fade (the one out, then the other in, each
  * as long as said).
@@ -43,7 +43,7 @@ extern "C" {
  *
  * RAM: when the sounds have music, 68 bytes and 36 a channel of the most a music of them has (4 channels: 212), made
  * by fm_synth_mixer_init; none without. With FM in the build, 84 bytes and 64 a channel (4: 340). The time: some 40
- * instructions a channel a sample on the chip and the NES, some 180 on FM.
+ * instructions a channel a sample on the chip and the NES, some 130 on FM (200 with vibrato).
  */
 
 typedef struct {

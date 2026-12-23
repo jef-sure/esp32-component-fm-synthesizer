@@ -251,7 +251,10 @@ void fm_synth_mixer_fill(fm_synth_mixer_t *mixer, int16_t *out, int frames)
 {
     take(mixer);
     const int ch = mixer->channels;
+    int32_t   music[FM_SYNTH_MUSIC_AT_ONCE] = {0};
     for (int f = 0; f < frames; ++f) {
+        const int m = f % FM_SYNTH_MUSIC_AT_ONCE;
+        if (!m && mixer->music) fm_synth_music_run(mixer->music, music, frames - f < FM_SYNTH_MUSIC_AT_ONCE ? frames - f : FM_SYNTH_MUSIC_AT_ONCE);
         int32_t sum[2] = {0, 0};
         for (int i = 0; mixer->voices && i < mixer->voice_count; ++i) {
             fm_synth_voice_t *v = &mixer->voices[i];
@@ -288,9 +291,8 @@ void fm_synth_mixer_fill(fm_synth_mixer_t *mixer, int16_t *out, int frames)
             }
         }
         /* the bus of the effects; the music's, mono: the middle of a stereo output */
-        const int32_t music = mixer->music ? fm_synth_music_next(mixer->music) : 0;
         for (int c = 0; c < ch; ++c) {
-            const int32_t s = scaled(scaled(sum[c], mixer->effects) + music, mixer->volume);
+            const int32_t s = scaled(scaled(sum[c], mixer->effects) + music[m], mixer->volume);
             out[f * ch + c] = (int16_t)(s < -32768 ? -32768 : s > 32767 ? 32767 : s);
         }
     }

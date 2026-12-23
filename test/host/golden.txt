@@ -86,12 +86,12 @@ e2cd9563     8004 sy_sounds music 17 8000
 60c29323    22054 sy_sounds music 17 22050
 066088b1    44104 sy_sounds music 17 44100
 209b1cd8      324 test_chip_sounds
-21100d85    56896 test_chip_sounds mixer 8000 mono
-48f99603   113792 test_chip_sounds mixer 8000 stereo
-f8745964   155946 test_chip_sounds mixer 22050 mono
-a0d66f67   311892 test_chip_sounds mixer 22050 stereo
-e619b8b7   311636 test_chip_sounds mixer 44100 mono
-62fbcbe7   623272 test_chip_sounds mixer 44100 stereo
+2e435899    56896 test_chip_sounds mixer 8000 mono
+08d14902   113792 test_chip_sounds mixer 8000 stereo
+5bf41cbc   155946 test_chip_sounds mixer 22050 mono
+e3af126f   311892 test_chip_sounds mixer 22050 stereo
+6e212311   311636 test_chip_sounds mixer 44100 mono
+6cffb42e   623272 test_chip_sounds mixer 44100 stereo
 16d24c89      365 test_fm_sounds
 b1a49eae    56896 test_fm_sounds mixer 8000 mono
 4d5d6284   113792 test_fm_sounds mixer 8000 stereo

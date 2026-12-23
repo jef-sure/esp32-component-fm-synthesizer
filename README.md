@@ -62,9 +62,9 @@ In exchange, the samples have to be computed while the music plays. FM synthesis
 memory. A channel has two operators, each a wave with an envelope. One of them, the modulator, shifts the
 phase of the other, and the timbre depends on the ratio of their frequencies and on how deep the shift
 is. A dozen numbers in one line of text describe a bell, a piano or a trumpet. `chip` and `nes` take about
-a quarter of the instructions, but their waves have a fixed shape and only the loudness changes along a note.
+a third of the instructions, but their waves have a fixed shape and only the loudness changes along a note.
 
-All three work in integers, sample by sample. A song at a given sample rate gives the same samples on
+All three work in integers. A song at a given sample rate gives the same samples on
 every chip and on a computer, so it can be [listened to on the computer](#listening-on-the-computer)
 before it goes to a board.
 
@@ -234,12 +234,12 @@ Code and tables in flash, for the ESP32, built by ESP-IDF 6.0.1 with its default
 
 | synthesizers | the whole component, bytes |
 |---|---|
-| `fm` | 8400 |
-| `chip` | 6405 |
-| `nes` | 6912 |
-| `chip nes fm` | 10044 |
+| `fm` | 10138 |
+| `chip` | 6830 |
+| `nes` | 7338 |
+| `chip nes fm` | 11878 |
 
-2.5 KB of each is the mixer. The firmware of chimes takes 201 KB, most of it ESP-IDF; 10.5 KB are its two
+2.5 KB of each is the mixer. The firmware of chimes takes 203 KB, most of it ESP-IDF; 10.5 KB are its two
 recorded sounds and the melody, and the melody of 24 seconds is 518 bytes of that.
 
 RAM: 28 bytes for the mixer, 60 for each sound that can play at once, and for the music 84 bytes and 64 more for
@@ -247,9 +247,9 @@ each channel of the largest song. For the program above that is 544 bytes, plus 
 the stack and buffers of the task that sends the samples. Without `fm` in the firmware the music takes 68
 bytes and 36 for each channel.
 
-Processor time is an estimate from the number of instructions, not a measurement on a chip: about 180
-instructions for each sample of an `fm` channel, and about 40 for `chip` and `nes`. Four `fm` channels at
-22050 Hz are 16 million instructions a second, 7% of one core at 240 MHz if every instruction took one
+Processor time is an estimate from the number of instructions, not a measurement on a chip: about 130
+instructions for each sample of an `fm` channel, up to 200 with vibrato, and about 40 for `chip` and `nes`.
+Four `fm` channels at 22050 Hz are 11 million instructions a second, 5% of one core at 240 MHz if every instruction took one
 cycle. Waiting for the flash adds to this.
 
 ## Limits

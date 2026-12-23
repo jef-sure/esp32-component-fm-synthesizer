@@ -14,8 +14,9 @@
 
 /*
  * Music by notes, as the sound chips played it: channels, each a voice of the song's synthesizer, their notes read
- * from a song (DGMU, tools/fm_synth_music.py has its bytes) as the song's clock ticks; all in whole numbers, sample by
- * sample, at the mixer's rate.
+ * from a song (DGMU, tools/fm_synth_music.py has its bytes) as the song's clock ticks; all in whole numbers, at the
+ * mixer's rate. The samples are made in blocks, BLOCK at most, each up to the next tick: a channel makes all of its own
+ * before the next one, as nothing but the tick changes what it plays. How long the blocks are changes no sample.
  *
  * The clock: 48 ticks a quarter note, the tempo quarter notes a minute, so a tick every rate * 60 / (tempo * 48)
  * samples, counted exactly (a tick as the count passes rate * 60, the rest kept): a note of n ticks sounds
@@ -47,7 +48,9 @@
  * down at the release's pace (percussive). As the chip has it, a higher note runs its envelope faster (2^(-r/4), r of
  * its octave: 0..3, or 1..15 with ksr) and, with a key scale level, sounds quieter (1.5, 3 or 6 dB an octave from
  * G0). Tremolo 1 dB at 3.7 Hz, vibrato 7 cents at 6.1 Hz, as the OPL2's shallow ones. A note restarts both phases.
+ * How the operators are connected is a table (WIRES): each reads one bus and adds to another.
  */
+#define BLOCK       FM_SYNTH_MUSIC_AT_ONCE
 #define MUSIC_MAGIC 0x554D4744u /* 'DGMU' */
 #define SONG_HEAD   10          /* version 1: the chip's */
 #define SONG_HEAD_2 14          /* version 2: its synthesizer and its tail after the tempo */
@@ -156,6 +159,26 @@ typedef struct {
 #endif
     } u;
 } channel_t;
+
+#if FM_SYNTH_FM
+/* What an operator is connected to: the bus its phase is moved by (0: none), the bus its output is added to (0: the channel's own). */
+typedef struct {
+    uint8_t in, out;
+} wire_t;
+
+#define BUSES 2
+
+static const wire_t WIRES[2][2] = {
+    {{0, 1}, {1, 0}}, /* FM: the modulator into the carrier */
+    {{0, 0}, {0, 0}}, /* additive: both heard */
+};
+
+/* The tremolo (0..42: 1 dB) and the vibrato (-32767..32767) of a block. */
+typedef struct {
+    uint8_t am[BLOCK];
+    int16_t vib[BLOCK];
+} lfo_t;
+#endif
 
 /* A gain of 0..GAIN_TOP going to another by a step a sample. */
 typedef struct {
@@ -300,7 +323,8 @@ static const uint8_t *instrument_of(const struct fm_synth_music *m, int i)
 /* The loudest a channel is: its volume and its instrument's, of PEAK. */
 static void loudness(const struct fm_synth_music *m, channel_t *c)
 {
-    c->amp = (uint16_t)((PEAK * c->volume * instrument_of(m, c->instrument)[1] + 112) / 225);
+    const uint8_t volume = instrument_of(m, c->instrument)[1];
+    c->amp = (uint16_t)((PEAK * c->volume * (volume > 15 ? 15 : volume) + 112) / 225);
 }
 
 /* A note's frequency, Hz * 65536. */
@@ -406,6 +430,14 @@ static int32_t chip_sample(struct fm_synth_music *m, channel_t *c)
     }
     return ((w * c->amp) >> 15) * (int32_t)(c->u.tone.env >> 8) >> 16;
 }
+
+/* Up to n samples of a channel added to sum; how many before it fell silent. */
+static int chip_run(struct fm_synth_music *m, channel_t *c, int32_t *sum, int n)
+{
+    int i = 0;
+    while (i < n && c->stage != SILENT) sum[i++] += chip_sample(m, c);
+    return i;
+}
 #endif
 
 #if FM_SYNTH_NES
@@ -469,6 +501,13 @@ static int32_t nes_sample(struct fm_synth_music *m, channel_t *c)
     }
     q = (uint32_t)(((uint64_t)(c->u.tone.env >> 8) * c->amp * 15 + ((uint64_t)PEAK << 15)) / ((uint64_t)PEAK << 16));
     return (w * (int32_t)(q * PEAK / 15)) >> 15;
+}
+
+static int nes_run(struct fm_synth_music *m, channel_t *c, int32_t *sum, int n)
+{
+    int i = 0;
+    while (i < n && c->stage != SILENT) sum[i++] += nes_sample(m, c);
+    return i;
 }
 #endif
 
@@ -553,6 +592,12 @@ static void fm_note(const struct fm_synth_music *m, channel_t *c, int note, bool
     for (int k = 0; k < 2; ++k) c->u.fm.op[k].phase = 0, fm_stage(m, c, k, ATTACK);
 }
 
+/* Where the release is over: silent at 96 dB, or once nothing of it is heard (78 dB with its own: its output 0 from there on). */
+static uint32_t fm_silence(const op_t *op)
+{
+    return op->base >= 416 ? 0 : (416u - op->base) << 16;
+}
+
 /* An operator's envelope on by a sample. */
 static void fm_envelope(const struct fm_synth_music *m, channel_t *c, int k)
 {
@@ -575,16 +620,53 @@ static void fm_envelope(const struct fm_synth_music *m, channel_t *c, int k)
         op->env = op->env + op->rate >= FM_QUIET ? FM_QUIET : op->env + op->rate; /* percussive: down at the release's pace */
         break;
     case RELEASE:
-        /* silent at 96 dB, or once nothing of it is heard (78 dB with its own: its output 0 from there on) */
-        if (op->env + op->rate >= FM_QUIET || ((op->env + op->rate) >> 16) + op->base >= 416) op->env = FM_QUIET, op->stage = SILENT;
+        if (op->env + op->rate >= fm_silence(op)) op->env = FM_QUIET, op->stage = SILENT;
         else op->env += op->rate;
         break;
     default: break;
     }
 }
 
+/* Samples an operator's envelope only rises by its rate, n at most; the one after them ends its stage. Not for an attack that moves. */
+static uint32_t fm_steady(const struct fm_synth_music *m, const channel_t *c, int k, uint32_t n)
+{
+    const op_t *op = &c->u.fm.op[k];
+    uint32_t    end; /* the attenuation its stage ends at */
+    switch (op->stage) {
+    case DECAY: end = fm_sustain(fm_op(m, c, k)); break;
+    case RELEASE: end = fm_silence(op); break;
+    case SUSTAIN:
+        if (op->env == FM_QUIET) return n;
+        end = FM_QUIET;
+        break;
+    default: return n;
+    }
+    if (op->env >= end) return 0;
+    if (!op->rate) return n;
+    const uint32_t left = (end - 1 - op->env) / op->rate;
+    return left < n ? left : n;
+}
+
+/* An operator's attenuation as a logarithm (13 << 8 and over: silence), n samples of it: its envelope, on by them, and its own. */
+static void fm_attenuation(const struct fm_synth_music *m, channel_t *c, int k, uint16_t *att, uint32_t n)
+{
+    op_t *op = &c->u.fm.op[k];
+    for (uint32_t i = 0; i < n;) {
+        if (op->stage != ATTACK || !op->rate) {
+            const uint32_t to   = i + fm_steady(m, c, k, n - i);
+            const uint32_t rate = op->env == FM_QUIET || op->stage == SILENT ? 0 : op->rate;
+            uint32_t       env = op->env;
+            for (; i < to; ++i) env += rate, att[i] = (uint16_t)(((env >> 16) + op->base) << 3);
+            op->env = env;
+            if (i == n) return;
+        }
+        fm_envelope(m, c, k);
+        att[i++] = (uint16_t)(((op->env >> 16) + op->base) << 3);
+    }
+}
+
 /* An operator's output, -4095..4095: its wave at a phase of 1024 a turn, an attenuation of 1/256 of a factor of 2. */
-static int32_t fm_out(uint8_t wave, uint32_t phase, uint32_t att)
+static inline __attribute__((always_inline)) int32_t fm_out(uint8_t wave, uint32_t phase, uint32_t att)
 {
     phase &= 1023;
     const bool neg = phase & 512;
@@ -595,32 +677,69 @@ static int32_t fm_out(uint8_t wave, uint32_t phase, uint32_t att)
     return neg && wave == 0 ? -v : v;
 }
 
-/* An operator's attenuation as a logarithm: its envelope, its own, the tremolo's (0..42: 1 dB). */
-static uint32_t fm_att(const op_t *op, const uint8_t *o, uint32_t am)
+/* n samples of an operator added to a bus, its phase moved by another (in, NULL: none), by its own last two outputs (>> back, 0: not)
+ * and by its vibrato (vib, NULL: none; 7 cents). Inline: a call that names a wave, a NULL or a 0 is a loop without them. */
+static inline __attribute__((always_inline)) void fm_wave(op_t *op, int16_t last[2], uint8_t wave, const int16_t *in, int back, const int16_t *vib,
+                                                          const uint16_t *att, int16_t *restrict out, int n)
 {
-    const uint32_t a = (op->env >> 16) + op->base;
-    return a >= 512 ? 13 << 8 : (a << 3) + (o[3] & FM_TREMOLO ? am : 0);
+    uint32_t       phase = op->phase;
+    const uint32_t step  = op->step;
+    int32_t        o1 = last[0], o2 = last[1];
+    for (int i = 0; i < n; ++i) {
+        uint32_t at = phase >> 22;
+        if (in) at += (uint32_t)(int32_t)in[i];
+        if (back) at += (uint32_t)((o1 + o2) >> back);
+        const int32_t o = fm_out(wave, at, att[i]);
+        o2 = o1, o1 = o;
+        out[i] = (int16_t)(out[i] + o);
+        phase += step;
+        if (vib) phase += (uint32_t)(((int64_t)step * vib[i] * 265) >> 31);
+    }
+    op->phase = phase, last[0] = (int16_t)o1, last[1] = (int16_t)o2;
 }
 
-/* An operator's phase on by a sample, by its vibrato (-32767..32767 of 7 cents) if it has one. */
-static void fm_on(op_t *op, const uint8_t *o, int32_t vib)
+/* Up to n samples of a channel added to sum; how many before it fell silent. */
+static int fm_run(struct fm_synth_music *m, channel_t *c, int32_t *sum, int n, const lfo_t *lfo)
 {
-    op->phase += o[3] & FM_VIBRATO ? op->step + (uint32_t)(((int64_t)op->step * vib * 265) >> 31) : op->step;
-}
-
-static int32_t fm_sample(struct fm_synth_music *m, channel_t *c, uint32_t am, int32_t vib)
-{
-    const uint8_t *in = instrument_of(m, c->instrument), *mo = in + 4, *co = in + 16;
-    op_t          *mod = &c->u.fm.op[0], *car = &c->u.fm.op[1];
-    fm_envelope(m, c, 0), fm_envelope(m, c, 1);
-    const int32_t fb  = in[2] ? (c->u.fm.fb[0] + c->u.fm.fb[1]) >> (9 - (in[2] > 7 ? 7 : in[2])) : 0;
-    const int32_t mout = fm_out(mo[4], (mod->phase >> 22) + (uint32_t)fb, fm_att(mod, mo, am));
-    c->u.fm.fb[1] = c->u.fm.fb[0], c->u.fm.fb[0] = (int16_t)mout;
-    const int32_t cout = fm_out(co[4], (car->phase >> 22) + (uint32_t)(in[0] ? 0 : mout), fm_att(car, co, am));
-    fm_on(mod, mo, vib), fm_on(car, co, vib);
-    /* silent once released and its operators heard are over */
-    if (c->stage == RELEASE && car->stage == SILENT && (!in[0] || mod->stage == SILENT)) c->stage = SILENT;
-    return ((in[0] ? mout + cout : cout) * c->amp) >> 12;
+    const uint8_t *in    = instrument_of(m, c->instrument);
+    const wire_t  *wires = WIRES[in[0] ? 1 : 0];
+    int16_t        bus[BUSES][BLOCK];
+    bool           filled[BUSES] = {false};
+    uint16_t       att[BLOCK];
+    if (c->stage == RELEASE) {
+        /* silent with the last of its operators heard, each at the end of its release */
+        uint32_t end = 1;
+        for (int k = 0; k < 2; ++k) {
+            const uint32_t to = wires[k].out || c->u.fm.op[k].stage == SILENT ? 1 : fm_steady(m, c, k, (uint32_t)n) + 1;
+            end = to > end ? to : end;
+        }
+        if (end <= (uint32_t)n) n = (int)end, c->stage = SILENT;
+    }
+    for (int k = 0; k < 2; ++k) {
+        const uint8_t *o    = fm_op(m, c, k);
+        const int16_t *from = wires[k].in && filled[wires[k].in] ? bus[wires[k].in] : NULL, *vib = o[3] & FM_VIBRATO ? lfo->vib : NULL;
+        int16_t       *to   = bus[wires[k].out];
+        const int      back = k == 0 && in[2] ? 9 - (in[2] > 7 ? 7 : in[2]) : 0;
+        op_t          *op   = &c->u.fm.op[k];
+        int16_t        none[2] = {0, 0}, *last = k == 0 ? c->u.fm.fb : none;
+        const bool     falls = op->stage != ATTACK; /* louder at no sample than at the one before */
+        fm_attenuation(m, c, k, att, (uint32_t)n);
+        if (falls && !vib && att[0] >= 13 << 8) {
+            /* silent all along: its bus is left as it is */
+            op->phase += op->step * (uint32_t)n;
+            last[1] = n > 1 ? 0 : last[0], last[0] = 0;
+            continue;
+        }
+        if (!filled[wires[k].out]) memset(to, 0, (size_t)n * sizeof(*to)), filled[wires[k].out] = true;
+        for (int i = 0; i < n && o[3] & FM_TREMOLO; ++i) att[i] = (uint16_t)(att[i] + lfo->am[i]);
+        /* the usual ones each a loop of its own */
+        if (o[4] || vib || (from && back)) fm_wave(op, last, o[4], from, back, vib, att, to, n);
+        else if (back) fm_wave(op, last, 0, NULL, back, NULL, att, to, n);
+        else if (from) fm_wave(op, last, 0, from, 0, NULL, att, to, n);
+        else fm_wave(op, last, 0, NULL, 0, NULL, att, to, n);
+    }
+    for (int i = 0; filled[0] && i < n; ++i) sum[i] += (bus[0][i] * c->amp) >> 12;
+    return n;
 }
 #endif
 
@@ -814,57 +933,90 @@ static void begin_waiting(struct fm_synth_music *m)
     ramp_to(&m->fade, GAIN_TOP, m->song ? m->fade_samples : 0);
 }
 
-int32_t fm_synth_music_next(struct fm_synth_music *m)
+/* The gain the music sounds at, of 256: the bus's volume, the level the program wants under it, the fade. */
+static int32_t gain_of(const struct fm_synth_music *m)
 {
-    if (!m->song && m->waiting != NOT_WAITING) begin_waiting(m); /* the old one ended by itself while it faded */
-    if (!m->song) return 0;
-    int32_t sum = 0;
-    bool    on = false, events = false;
+    const uint32_t gain = (uint32_t)(m->volume + (m->volume >> 7)) * (m->level.now >> 8) >> 16;
+    return (int32_t)(gain * (m->fade.now >> 8) >> 16);
+}
+
+/* A block of the song playing into sum (zeros before it), n samples at most: how many it made, one at least. Never inline: its buses
+ * leave the stack before a music starts, which may write to the log. */
+static __attribute__((noinline)) int block(struct fm_synth_music *m, int32_t *sum, int n)
+{
+    /* no longer than to the next tick (each time the count passes rate * 60), the end of the tail, the end of a fade out */
+    const uint32_t on = (uint32_t)m->tempo * PER_QUARTER, turn = m->rate * 60;
+    uint32_t       most = (turn - m->count + on - 1) / on;
+    bool           events = false, sounds = false;
+    for (int k = 0; k < m->channels; ++k) events |= m->ch[k].pc != 0;
+    const bool tail = !events && m->tail != UINT32_MAX;
+    if (tail && m->tail < most) most = m->tail + 1;
+    if (m->waiting != NOT_WAITING && m->fade.now > m->fade.to && (m->fade.now - m->fade.to - 1) / m->fade.step < most)
+        most = (m->fade.now - m->fade.to - 1) / m->fade.step + 1;
+    if (most > BLOCK) most = BLOCK;
+    if (most < (uint32_t)n) n = (int)most;
 #if FM_SYNTH_FM
-    uint32_t am = 0;
-    int32_t  vib = 0;
+    lfo_t lfo;
     if (m->synth == FM_SYNTH_IS_FM) {
-        /* the tremolo 0..42 (1 dB), the vibrato -32767..32767: triangles */
-        const uint32_t a = m->lfo[0] >> 16, v = m->lfo[1] >> 16;
-        am = ((a < 32768 ? a : 65535 - a) * 85) >> 16, vib = 2 * (int32_t)(v < 32768 ? v : 65535 - v) - 32767;
-        m->lfo[0] += m->lfo_step[0], m->lfo[1] += m->lfo_step[1];
+        for (int i = 0; i < n; ++i) {
+            const uint32_t a = m->lfo[0] >> 16, v = m->lfo[1] >> 16; /* triangles */
+            lfo.am[i]  = (uint8_t)(((a < 32768 ? a : 65535 - a) * 85) >> 16);
+            lfo.vib[i] = (int16_t)(2 * (int32_t)(v < 32768 ? v : 65535 - v) - 32767);
+            m->lfo[0] += m->lfo_step[0], m->lfo[1] += m->lfo_step[1];
+        }
     }
 #endif
+    int last = 0; /* samples until the last of its channels fell silent */
     for (int k = 0; k < m->channels; ++k) {
         channel_t *c = &m->ch[k];
-        events |= c->pc != 0;
         if (c->stage == SILENT) continue;
-        on = true;
-        /* the envelope on by a sample, then the wave at it */
+        int made = 0;
         switch (m->synth) {
 #if FM_SYNTH_CHIP
-        case FM_SYNTH_IS_CHIP: sum += chip_sample(m, c); break;
+        case FM_SYNTH_IS_CHIP: made = chip_run(m, c, sum, n); break;
 #endif
 #if FM_SYNTH_NES
-        case FM_SYNTH_IS_NES: sum += nes_sample(m, c); break;
+        case FM_SYNTH_IS_NES: made = nes_run(m, c, sum, n); break;
 #endif
 #if FM_SYNTH_FM
-        case FM_SYNTH_IS_FM: sum += fm_sample(m, c, am, vib); break;
+        case FM_SYNTH_IS_FM: made = fm_run(m, c, sum, n, &lfo); break;
 #endif
         default: break;
         }
+        sounds |= c->stage != SILENT;
+        if (made > last) last = made;
     }
-    /* the clock: a tick each time the count passes rate * 60 */
-    m->count += (uint32_t)m->tempo * PER_QUARTER;
-    while (m->count >= m->rate * 60) m->count -= m->rate * 60, tick(m);
-    on |= events;
-    if (!events && m->tail != UINT32_MAX) {
-        if (!m->tail) on = false; /* its tail over: what still rings is cut */
-        else --m->tail;
+    /* the song has ended a sample after every channel is over and silent, or with its tail: what still rings is cut */
+    bool over = false;
+    if (!events && !sounds && last < n) n = last + 1, over = true;
+    if (tail && (uint32_t)n > m->tail) over = true;
+    else if (tail) m->tail -= (uint32_t)n;
+    m->count += on * (uint32_t)n;
+    while (m->count >= turn) m->count -= turn, tick(m);
+    if (over) m->song = NULL, m->playing = -1;
+    if (m->level.now == m->level.to && m->fade.now == m->fade.to) {
+        const int32_t gain = gain_of(m);
+        for (int i = 0; i < n; ++i) sum[i] = sum[i] * gain >> 8;
+    } else {
+        for (int i = 0; i < n; ++i) {
+            ramp_on(&m->level), ramp_on(&m->fade);
+            sum[i] = sum[i] * gain_of(m) >> 8;
+        }
     }
-    if (!on) m->song = NULL, m->playing = -1; /* every channel over and silent: the song has ended */
-    /* the bus's volume, the level the program wants under it, the fade */
-    ramp_on(&m->level);
-    if (ramp_on(&m->fade) && !m->fade.now && m->waiting != NOT_WAITING) begin_waiting(m);
-    int32_t gain = m->volume + (m->volume >> 7);
-    gain         = (int32_t)(((uint32_t)gain * (m->level.now >> 8)) >> 16);
-    gain         = (int32_t)(((uint32_t)gain * (m->fade.now >> 8)) >> 16);
-    return sum * gain >> 8;
+    return n;
+}
+
+int fm_synth_music_run(struct fm_synth_music *m, int32_t *out, int n)
+{
+    int made = 0;
+    memset(out, 0, (size_t)n * sizeof(*out));
+    while (made < n) {
+        if (m->waiting != NOT_WAITING && (!m->song || !m->fade.now)) begin_waiting(m); /* the old one ended by itself while it faded, or had not come in */
+        if (!m->song) break;
+        made += block(m, out + made, n - made);
+        if (m->waiting != NOT_WAITING && !m->fade.now) begin_waiting(m); /* the fade out is over */
+    }
+    return made;
 }
 
 #ifndef FM_SYNTH_ALONE
@@ -956,14 +1108,16 @@ fm_synth_song_player_t *fm_synth_song_player_new(const uint8_t *song, size_t siz
 size_t fm_synth_song_render(fm_synth_song_player_t *m, int16_t *out, size_t frames)
 {
     size_t given = 0;
-    for (size_t i = 0; i < frames; ++i) {
+    for (size_t at = 0; at < frames;) {
+        int32_t   sum[FM_SYNTH_MUSIC_AT_ONCE];
+        const int n = frames - at < FM_SYNTH_MUSIC_AT_ONCE ? (int)(frames - at) : FM_SYNTH_MUSIC_AT_ONCE;
         if (!m || !m->song) {
-            out[i] = 0;
-            continue;
+            memset(out + at, 0, (frames - at) * sizeof(*out));
+            break;
         }
-        const int32_t s = fm_synth_music_next(m); /* as the mixer adds it, alone, at the volume of all 255: clipped to 16 bits */
-        out[i]          = (int16_t)(s < -32768 ? -32768 : s > 32767 ? 32767 : s);
-        ++given;
+        given += (size_t)fm_synth_music_run(m, sum, n);
+        /* as the mixer adds it, alone, at the volume of all 255: clipped to 16 bits */
+        for (int i = 0; i < n; ++i) out[at++] = (int16_t)(sum[i] < -32768 ? -32768 : sum[i] > 32767 ? 32767 : sum[i]);
     }
     return given;
 }

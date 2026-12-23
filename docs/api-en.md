@@ -445,12 +445,12 @@ depend on `fm_synth_use()`:
 
 | synthesizers | the music, bytes |
 |---|---|
-| `fm` | 5694 |
-| `chip` | 3699 |
-| `nes` | 4206 |
-| `chip nes fm` | 7338 |
+| `fm` | 7346 |
+| `chip` | 4038 |
+| `nes` | 4546 |
+| `chip nes fm` | 9086 |
 
-The mixer adds 2471 bytes and the start on FreeRTOS 235. In a song a note takes 2 or 3 bytes, an instrument 28 bytes on
+The mixer adds 2557 bytes and the start on FreeRTOS 235. In a song a note takes 2 or 3 bytes, an instrument 28 bytes on
 `fm` and 10 on the other two. A recording takes 4 bits a sample in ADPCM, 8 in `pcm8`.
 
 RAM, by the sizes of the structures on a 32-bit chip:
@@ -469,12 +469,12 @@ The second column was measured on a desktop computer; it only shows how the synt
 
 | synthesizer | instructions, estimate | on a computer, ns |
 |---|---|---|
-| `chip` | 40 | 3.3 |
-| `nes` | 40 | 3.6 |
-| `fm` | 180 | 7.7, or 8.6 with vibrato and tremolo |
+| `chip` | 40 | 2.0 |
+| `nes` | 40 | 2.5 |
+| `fm` | 130, or 200 with vibrato | 7.0, or 10.7 with vibrato and tremolo |
 
-At 22050 Hz four channels are 3.5 million instructions a second on `chip` and `nes` and 16 million on `fm`. With one instruction a cycle
-that is 1.5% and 7% of an ESP32 core at 240 MHz; waiting for the flash adds to it. Channels that are silent are not computed.
+At 22050 Hz four channels are 3.5 million instructions a second on `chip` and `nes` and 11 million on `fm`. With one instruction a cycle
+that is 1.5% and 5% of an ESP32 core at 240 MHz; waiting for the flash adds to it. Channels that are silent are not computed.
 
 ## A checkout in a project
 

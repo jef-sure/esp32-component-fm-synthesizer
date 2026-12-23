@@ -2,7 +2,8 @@
  * Music by notes in the mixer (make_sounds.py): a square's period and duty sample by sample, the envelope's
  * shape, the noise's register, all against references worked out here; the clock at several rates, a tempo
  * changing; going round or ending; the music's own voice (no effect takes it, stopping the sounds leaves it), its
- * volume; the same music asked again goes on; the program's output playing and stopping it.
+ * volume; the same music asked again goes on; a fade's last sample silent, a fade out from silence over at once, by any size of a fill; the
+ * same samples however many are asked for at a time; the program's output playing and stopping it.
  */
 #include <string.h>
 
@@ -210,10 +211,26 @@ int main(int argc, char **argv)
     fm_synth_mixer_fill(&m, out, 400);
     CHECK(fm_synth_mixer_music_now(&m) == MU_MUSIC_NOISE);
     fm_synth_mixer_fill(&m, out, 401);
-    CHECK(fm_synth_mixer_music_now(&m) == -1 && out[400] == 0);
+    CHECK(fm_synth_mixer_music_now(&m) == -1 && abs(out[390]) > 0 && abs(out[390]) < 120 && out[399] == 0 && out[400] == 0); /* its last sample silent as well */
     CHECK(fm_synth_mixer_music(&m, MU_MUSIC_SQUARE, 100) && fm_synth_mixer_music_now(&m) == MU_MUSIC_SQUARE);
     fm_synth_mixer_fill(&m, out, 800);
     CHECK(abs(out[0]) < 60 && abs(out[399]) > 3950 && abs(out[399]) < 4150 && abs(out[799]) > 8100);
+    fm_synth_mixer_t wait[2];
+    /* another asked for as a music is about to come in, still silent: it comes in all the same */
+    CHECK(fm_synth_mixer_music(&m, MU_MUSIC_NOISE, 100));
+    fm_synth_mixer_fill(&m, out, 800);
+    CHECK(fm_synth_mixer_music_now(&m) == MU_MUSIC_NOISE);
+    CHECK(fm_synth_mixer_music(&m, MU_MUSIC_SQUARE, 100));
+    fm_synth_mixer_fill(&m, out, 1000);
+    CHECK(fm_synth_mixer_music_now(&m) == MU_MUSIC_SQUARE && abs(out[999]) > 8100);
+    CHECK(fm_synth_mixer_init(&wait[0], &sounds, 1, 8000, 1) && fm_synth_mixer_init(&wait[1], &sounds, 1, 8000, 1));
+    for (int i = 0; i < 2; ++i) {
+        fm_synth_mixer_music(&wait[i], MU_MUSIC_NOISE, 100), fm_synth_mixer_music(&wait[i], MU_MUSIC_SQUARE, 100);
+        for (int at = 0, n = i ? 1 : 2000; at < 2000; at += n) fm_synth_mixer_fill(&wait[i], (i ? other : out) + at, n);
+        CHECK(fm_synth_mixer_music_now(&wait[i]) == MU_MUSIC_SQUARE);
+        fm_synth_mixer_free(&wait[i]);
+    }
+    CHECK(memcmp(out, other, 2000 * sizeof(out[0])) == 0 && abs(out[1999]) > 8100);
     /* the level by design: half over 100 ms, held, for the next music too; back the same way; the bus untouched */
     fm_synth_mixer_music_level(&m, 50, 100);
     fm_synth_mixer_fill(&m, out, 400);
@@ -233,6 +250,21 @@ int main(int argc, char **argv)
     fm_synth_mixer_fill(&wide, out, 20);
     CHECK(out[0] == 8191 && out[1] == 8191 && out[38] == out[39] && out[38] != 0);
     fm_synth_mixer_free(&wide), fm_synth_mixer_free(&alone), fm_synth_mixer_free(&click);
+
+    /* every music, a fade to the next one and one to silence: the same samples at once and by one, 2, 3 .. 70 of them */
+    for (int i = 0; i < MU_MUSIC_COUNT; ++i) {
+        fm_synth_mixer_t whole, parts;
+        CHECK(fm_synth_mixer_init(&whole, &sounds, 1, 8000, 1) && fm_synth_mixer_init(&parts, &sounds, 1, 8000, 1));
+        for (int stage = 0; stage < 3; ++stage) {
+            const int music = stage == 0 ? i : stage == 1 ? (i + 1) % MU_MUSIC_COUNT : -1;
+            fm_synth_mixer_music(&whole, music, stage ? 130 : 0), fm_synth_mixer_music(&parts, music, stage ? 130 : 0);
+            fm_synth_mixer_fill(&whole, out, 9000);
+            for (int at = 0, n = 1; at < 9000; at += n, n = n % 70 + 1) fm_synth_mixer_fill(&parts, other + at, n < 9000 - at ? n : 9000 - at);
+            CHECK(memcmp(out, other, 9000 * sizeof(out[0])) == 0);
+            CHECK(fm_synth_mixer_music_now(&whole) == fm_synth_mixer_music_now(&parts));
+        }
+        fm_synth_mixer_free(&whole), fm_synth_mixer_free(&parts);
+    }
 
     /* the program's output: the music and which plays, its fade, its level */
     const fm_synth_output_t output = fm_synth_mixer_output(&m);
