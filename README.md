@@ -64,9 +64,10 @@ phase of the other, and the timbre depends on the ratio of their frequencies and
 is. A dozen numbers in one line of text describe a bell, a piano or a trumpet. `chip` and `nes` take about
 a third of the instructions, but their waves have a fixed shape and only the loudness changes along a note.
 
-All three work in integers. A song at a given sample rate gives the same samples on
-every chip and on a computer, so it can be [listened to on the computer](#listening-on-the-computer)
-before it goes to a board.
+The synthesizers `fm`, `chip` and `nes` use only integer arithmetic, so they also run on chips without an FPU,
+such as the ESP32-C3. A song also sounds the same everywhere: at the same sample rate every chip and a computer
+get the same samples, so you can [listen to it on the computer](#listening-on-the-computer) before it goes to a
+board.
 
 I wrote this sound for my game engine [DGX-GE](https://github.com/jef-sure/esp32-component-dgx-ge). A clock
 or an instrument with signals would have had to take the whole engine for it, so it is now a component
