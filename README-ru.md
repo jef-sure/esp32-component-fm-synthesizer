@@ -82,7 +82,7 @@ void app_main(void)
 idf.py create-project clock
 cd clock
 idf.py add-dependency "jef-sure/fm-synthesizer^0.1.0"
-idf.py add-dependency "jef-sure/boards^0.2.3"
+idf.py add-dependency "jef-sure/boards^0.2.10"
 mkdir main/sounds
 ```
 
@@ -96,14 +96,14 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Создайте в папке проекта файл `sdkconfig.defaults`. Он выбирает плату:
+4. Скачайте зависимости и назовите свою плату, здесь это CYD, `cyd_s028r`:
 
+   ```sh
+   idf.py reconfigure
+   python3 managed_components/jef-sure__boards/tools/board_select.py cyd_s028r .
    ```
-   CONFIG_IDF_TARGET="esp32"
-   CONFIG_BOARD_SELECT_CYD_S028R=y
-   CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-   CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
-   ```
+
+   Команда сама запишет в проект настройки чипа, памяти и flash этой платы.
 
 5. Подключите динамик и плату, затем:
 
@@ -111,11 +111,12 @@ mkdir main/sounds
    idf.py build flash monitor
    ```
 
-Эти четыре настройки jef-sure/boards хранит для CYD в файле `catalog/boards/cyd_s028r/sdkconfig.defaults`. Такой файл
-есть у каждой платы из [таблицы](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md).
-ESP-IDF читает `sdkconfig.defaults`, только пока нет файла `sdkconfig`: чтобы потом сменить плату, сначала удалите
-`sdkconfig` и папку `build`. Как держать в одном проекте несколько плат, рассказано
-[там же](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/choosing-a-board.md).
+Чтобы собрать то же самое для другой платы, повторите `board_select.py` с её именем из
+[таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md#платы), программа не меняется. Нужна плата со
+звуком. Если вашей платы в каталоге нет, опишите её в самом проекте: как это сделать, рассказано в разделе
+[«Собственная плата вне компонента»](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/adding-a-board.md#собственная-плата-вне-компонента).
+О нескольких платах в одном проекте - в разделе
+[«Несколько плат»](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/choosing-a-board.md#несколько-плат).
 
 ## Записанные звуки
 
@@ -147,7 +148,7 @@ fm_synth_output_play(&sound, CLOCK_SOUND_TICK);
 функцию, которая эту задачу запускает.
 
 Проект создаётся как в [быстром старте](#быстрый-старт), только без зависимости от `jef-sure/boards` и без
-`sdkconfig.defaults`. Мелодия кладётся в `main/sounds/morning.mml`, эта программа - в `main/clock.c`. Выводы здесь указаны для
+четвёртого шага, выбора платы. Мелодия кладётся в `main/sounds/morning.mml`, эта программа - в `main/clock.c`. Выводы здесь указаны для
 ESP32, поставьте те, к которым подключён ваш усилитель. Для другого чипа перед сборкой выполните, например,
 `idf.py set-target esp32s3`.
 

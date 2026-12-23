@@ -82,7 +82,7 @@ ESP-IDF 6 activated in the terminal; the component itself works from 5.3.
 idf.py create-project clock
 cd clock
 idf.py add-dependency "jef-sure/fm-synthesizer^0.1.0"
-idf.py add-dependency "jef-sure/boards^0.2.3"
+idf.py add-dependency "jef-sure/boards^0.2.10"
 mkdir main/sounds
 ```
 
@@ -96,14 +96,14 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Create `sdkconfig.defaults` in the folder of the project. It selects the board:
+4. Download the dependencies and name your board, here the CYD, `cyd_s028r`:
 
+   ```sh
+   idf.py reconfigure
+   python3 managed_components/jef-sure__boards/tools/board_select.py cyd_s028r .
    ```
-   CONFIG_IDF_TARGET="esp32"
-   CONFIG_BOARD_SELECT_CYD_S028R=y
-   CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-   CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
-   ```
+
+   The command writes the settings of the board's chip, memory and flash into the project.
 
 5. Connect a speaker and the board, then:
 
@@ -111,11 +111,12 @@ mkdir main/sounds
    idf.py build flash monitor
    ```
 
-These four settings are the ones jef-sure/boards keeps for the CYD in `catalog/boards/cyd_s028r/sdkconfig.defaults`.
-Every board of its [table](https://github.com/jef-sure/esp32-component-boards#the-boards) has such a file.
-ESP-IDF reads `sdkconfig.defaults` only when there is no `sdkconfig` yet: to change the board later, delete
-`sdkconfig` and the folder `build` first. A project for several boards at once is described
-[there too](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/choosing-a-board.md).
+To build the same for another board, run `board_select.py` again with its name from the
+[table of boards](https://github.com/jef-sure/esp32-component-boards#the-boards); the program stays as it is. The board has to have
+sound. If yours is not in the catalog, describe it in the project itself, as
+[A board of your own, outside the component](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/adding-a-board.md#a-board-of-your-own-outside-the-component)
+tells. A project for several boards at once is described in
+[Several boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/choosing-a-board.md#several-boards).
 
 ## Recorded sounds
 
@@ -148,7 +149,7 @@ MAX98357A, on the pins named in its first `enum`. A task takes samples from the 
 I2S; `fm_synth_output_open()` gets the function that starts this task.
 
 The project is made as in the [quick start](#quick-start), without the dependency on `jef-sure/boards` and without
-`sdkconfig.defaults`. The song goes to `main/sounds/morning.mml`, and this program to `main/clock.c`. The pins here are for an
+step 4, the choice of the board. The song goes to `main/sounds/morning.mml`, and this program to `main/clock.c`. The pins here are for an
 ESP32; set them to those your amplifier is wired to. For another chip, run for example `idf.py set-target esp32s3` before the
 build.
 
