@@ -96,9 +96,9 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Download the dependencies and choose the board. My example is the Cheap Yellow Display (CYD, ESP32-2432S028R), an
-   ESP32 with a speaker connector; boards calls it `cyd_s028r`. If you have another board with sound, put its name
-   from the [table of boards](https://github.com/jef-sure/esp32-component-boards#the-boards) there instead:
+4. Download the dependencies and choose the board. My example is the Cheap Yellow Display (CYD, ESP32-2432S028R). It has
+   an amplifier and a speaker connector, so all you add is a speaker. In boards it is called `cyd_s028r`. If you have
+   another board with sound, put its name from the [table of boards](https://github.com/jef-sure/esp32-component-boards#the-boards) there instead:
 
    ```sh
    idf.py reconfigure

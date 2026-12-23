@@ -96,9 +96,9 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Скачайте зависимости и выберите плату. Для примера я использую Cheap Yellow Display (CYD, ESP32-2432S028R): это
-   ESP32 с разъёмом для динамика, в boards она называется `cyd_s028r`. Если у вас другая плата со звуком, подставьте
-   её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md#платы):
+4. Скачайте зависимости и выберите плату. Для примера я использую Cheap Yellow Display (CYD, ESP32-2432S028R). На ней
+   есть усилитель и разъём для динамика, так что нужен только сам динамик. В boards она называется `cyd_s028r`. Если у
+   вас другая плата со звуком, подставьте её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md#платы):
 
    ```sh
    idf.py reconfigure
