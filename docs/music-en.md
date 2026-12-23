@@ -91,7 +91,7 @@ then the settings of the whole instrument. Without `mod(...)` the modulator is s
 
 | setting of an operator | what it does |
 |---|---|
-| `mult 2` | its frequency relative to the note: any number from 0.1 to 31, `mult 3.5` too; 1 by default. Whole ratios sound harmonic, fractional ones like a bell or metal; a high modulator gives a metallic attack |
+| `mult 2` | its frequency relative to the note: any number from 0.1 to 31, `mult 3.5` too; 1 by default. Whole ratios sound harmonic, fractional ones like metal or wood; a high modulator gives a metallic attack |
 | `detune 5` | its frequency is shifted by so many cents, hundredths of a semitone: a whole number from -100 to 100; 0 by default |
 | `freq 180` | a constant frequency, 1 to 20000 Hz, the same for every note. It replaces `mult`, so it cannot stand together with `mult` or `detune` |
 | `level 20` | quieter by 0.75 dB a step, 0 to 63; 0, the loudest, by default. For the modulator it is the depth of the shift |
@@ -142,9 +142,9 @@ A plucked string with strong and weak notes, and a bell above it:
 ; strong and weak notes of a plucked string, a bell above them
 #synth fm
 @1 pluck = fm mod(mult 3 level 18 velocity 4 decay 900 sustain 0 release 300) car(velocity 1 hold 120 decay 840 sustain 0 release 300)
-@2 bell = fm mod(mult 3.5 level 24 decay 6000 sustain 0 release 3000) car(attack 2 decay 3000 sustain 9 fade 20000 release 4000)
+@2 bell = fm mod(mult 3.5 level 14 decay 2500 sustain 9 fade 30000 release 9000) car(decay 9000 sustain 12 fade 30000 release 12000)
 A t108 o4 l8 @pluck $ v15 e v9 g v12 b v9 g v15 a v9 e v12 g4 v15 f+ v9 a v12 > d v9 < a v15 b2
-B o5 l1 @bell v8 $ e d
+B o5 l1 @bell v10 $ e d
 ```
 
 - **A strong note is brighter.** The modulator of `pluck` has `velocity 4`: at `v9` it is 9 dB quieter than at `v15`, and the
@@ -152,7 +152,8 @@ B o5 l1 @bell v8 $ e d
 - **A plucked note stays, then drops.** `hold 120` keeps the carrier at the top, then a short `decay` takes it down to `sustain 0`.
   The modulator has no `hold`, so the timbre softens while the note is still loud.
 - **A bell.** With `mult 3.5` on the modulator some of the overtones fall between the harmonics of the note, as they do in a bell.
-  The carrier drops quickly to `sustain 9`, and from there `fade` lets it die slowly.
+  The envelope does the rest: the modulator drops quickly to `sustain 9`, which is the stroke, and then `fade` lets both operators die
+  slowly, which is the ringing. Give the bell long notes: with short ones or a quick decay the same `mult 3.5` sounds like a xylophone.
 
 A slow tune, a pad under it and a drum:
 
