@@ -69,9 +69,9 @@ such as the ESP32-C3. A song also sounds the same everywhere: at the same sample
 get the same samples, so you can [listen to it on the computer](#listening-on-the-computer) before it goes to a
 board.
 
-I wrote this sound for my game engine [DGX-GE](https://github.com/jef-sure/esp32-component-dgx-ge). A clock
-or an instrument with signals would have had to take the whole engine for it, so it is now a component
-that depends on ESP-IDF alone.
+I wrote the synthesizers and the mixer for my game engine [DGX-GE](https://github.com/jef-sure/esp32-component-dgx-ge).
+But games are not the only programs that need music and signals, and a clock or a measuring device would have had to
+take the whole engine to get them. So now they are a component of their own, which depends on ESP-IDF alone.
 
 ## Quick start
 
