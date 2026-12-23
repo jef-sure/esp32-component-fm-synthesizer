@@ -13,6 +13,7 @@ into a compact song, and the mixer synthesizes it while it plays.
 - [The chip synthesizer](#the-chip-synthesizer)
 - [The nes synthesizer](#the-nes-synthesizer)
 - [Sets of instruments](#sets-of-instruments)
+- [Echo](#echo)
 - [Loudness](#loudness)
 - [Errors](#errors)
 
@@ -195,6 +196,31 @@ instruments it uses get into the firmware.
 
 A song without `#set` keeps every number from `@0` to the highest one it defines, the gaps included, at 28 bytes each on
 `fm` and 10 on the other two. Number the instruments from 0 or 1 without gaps: one instrument `@90` makes a song 2.5 KB larger.
+
+## Echo
+
+Short notes sound flat on their own; an echo gives them depth. There is no command for it, but two more channels will do: they
+play the same notes later and quieter.
+
+```mml
+; the tune on A, its echo on B a quarter later and on C a half later
+#synth fm
+@1 = fm mod(mult 5 level 45 attack 12 decay 14000 sustain 0 release 2000 percussive) car(attack 12 decay 14000 sustain 0 release 2100)
+@2 = fm mod(mult 5 level 50 attack 20 decay 14000 sustain 0 release 5000 percussive) car(level 7 attack 20 decay 14000 sustain 0 release 5000)
+@3 = fm mod(mult 5 level 55 attack 30 decay 14000 sustain 0 release 5000 percussive) car(level 14 attack 30 decay 14000 sustain 0 release 5000)
+A t120 @1
+B r4 @2
+C r2 @3
+ABC o4 l4 q2 v13 $ e g b r a f+ d r
+```
+
+The line `ABC` gives the same notes to all three channels, and the rests before it make the delay. The rests stand before `$`, so
+they are played once, and the delay stays the same on every round. `q2` keeps the notes short, or the echo
+drowns in them.
+
+The instruments of the echo differ from the first one in three things: a larger `level` of the carrier makes the note quieter, a larger
+`level` of the modulator makes it duller, and a longer `release` lets it fade more slowly. For a simpler echo, leave out `C` and
+`@3`. On `chip` and `nes` a lower `v` in the lines `B` and `C` is enough; then take `v13` out of the common line and give it to `A`.
 
 ## Loudness
 
