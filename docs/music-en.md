@@ -161,17 +161,18 @@ A slow tune, a pad under it and a drum:
 ; a slow tune with vibrato, a pad of two layers, a drum
 #synth fm
 @1 violin = fm mod(level 30 attack 60 decay 2000 sustain 12 release 300) car(attack 80 release 300 vibrato 15 tremolo 1.5) lfo 5.5 delay 400
-@2 pad = fm mod(level 4 detune 8 attack 150 release 600) car(attack 150 release 600) connect add volume 8
+@2 pad = fm mod(wave half-sine detune 12 attack 150 release 600) car(wave half-sine attack 150 release 600) connect add volume 8
 @3 drum = fm mod(freq 90 level 10 decay 150 sustain 0 release 150) car(freq 55 decay 900 sustain 0 release 300)
 A t84 o5 l8 @violin v12 $ d e f4 a2 g f e4 d2
-B o3 l1 @pad v10 $ d < a
+B o4 l1 @pad v10 $ d < a
 C o3 l4 @drum v14 $ [c r c c]2
 ```
 
 - **Vibrato that comes in later.** With `lfo 5.5 delay 400` the short notes of `violin` end before the wavering begins, and only the
   longer ones waver. The `tremolo` runs at the same speed.
-- **Two layers on one channel.** With `connect add` the operators of `pad` are two voices, and `detune 8` puts one of them slightly
-  higher. They drift in and out of step, and the sound slowly swells and falls; the higher the note, the faster.
+- **Two layers on one channel.** With `connect add` the operators of `pad` are two voices of the same sound, and `detune 12` puts one of
+  them slightly higher. They drift in and out of step, so a long note sways gently, as if two were playing; the higher the note, the
+  faster. On short notes it is hardly heard.
 - **A drum.** With `freq` both operators of `drum` keep their frequency, so any note gives the same pitch. A higher note only makes the
   envelope shorter.
 
