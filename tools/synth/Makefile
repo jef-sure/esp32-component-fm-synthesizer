@@ -5,7 +5,7 @@
 #   make wasm       build/fm_synth.wasm: the same C for a browser, by Emscripten's emcc
 #   make clean
 #
-# emcc is not a package of the system here: Emscripten's SDK (https://emscripten.org/docs/getting_started/), then
+# emcc comes with Emscripten's SDK (https://emscripten.org/docs/getting_started/), then
 #   git clone https://github.com/emscripten-core/emsdk && cd emsdk && ./emsdk install latest && ./emsdk activate latest
 #   . ./emsdk_env.sh            (in the shell that runs make wasm)
 

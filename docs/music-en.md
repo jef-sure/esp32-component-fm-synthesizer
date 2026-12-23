@@ -218,9 +218,9 @@ The line `ABC` gives the same notes to all three channels, and the rests before 
 they are played once, and the delay stays the same on every round. `q2` keeps the notes short, or the echo
 drowns in them.
 
-The instruments of the echo differ from the first one in three things: a larger `level` of the carrier makes the note quieter, a larger
-`level` of the modulator makes it duller, and a longer `release` lets it fade more slowly. For a simpler echo, leave out `C` and
-`@3`. On `chip` and `nes` a lower `v` in the lines `B` and `C` is enough; then take `v13` out of the common line and give it to `A`.
+The instruments of the echo differ from the first one in four things: a larger `level` of the carrier makes the note quieter, a
+larger `level` of the modulator makes it duller, a longer `attack` softens its start, and a longer `release` lets it fade more
+slowly. For a simpler echo, leave out `C` and `@3`. On `chip` and `nes` a lower `v` in the lines `B` and `C` is enough; then take `v13` out of the common line and give it to `A`.
 
 ## Loudness
 

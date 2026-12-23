@@ -20,6 +20,7 @@ every function in full. This page shows how the parts fit together.
 - [In the browser](#in-the-browser)
 - [On the computer, with make](#on-the-computer-with-make)
 - [Memory and time](#memory-and-time)
+- [A checkout in a project](#a-checkout-in-a-project)
 
 ## From files to the speaker
 
@@ -474,3 +475,17 @@ The second column was measured on a desktop computer; it only shows how the synt
 
 At 22050 Hz four channels are 3.5 million instructions a second on `chip` and `nes` and 16 million on `fm`. With one instruction a cycle
 that is 1.5% and 7% of an ESP32 core at 240 MHz; waiting for the flash adds to it. Channels that are silent are not computed.
+
+## A checkout in a project
+
+To build a project with a clone of the repository in place of the version from the registry, make the folder
+`components/jef-sure__fm-synthesizer` in the project, with a link to each part of the clone. These lines run in the project's folder,
+beside which the clone lies:
+
+```sh
+mkdir -p components && mkdir components/jef-sure__fm-synthesizer &&
+    (cd components/jef-sure__fm-synthesizer && ln -s ../../../esp32-component-fm-synthesizer/* .)
+```
+
+The name matters: by it ESP-IDF takes this folder over the registry's version. Under another name the build has two copies of the
+component and does not say so.
