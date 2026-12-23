@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.0 - 2026-12-23
 
 The first version. The code comes from the game engine
 [DGX-GE](https://github.com/jef-sure/esp32-component-dgx-ge), where it is the

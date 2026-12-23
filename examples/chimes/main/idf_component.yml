@@ -2,4 +2,4 @@ dependencies:
   # inside the component's own tree that component, whatever its version, takes the place of the registry's (CMakeLists.txt)
   jef-sure/fm-synthesizer: "*"
   # the speaker and the button of the board the build chose (sdkconfig.defaults.<board>)
-  jef-sure/boards: "^0.2.3"
+  jef-sure/boards: "^0.2.10"

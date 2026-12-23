@@ -229,6 +229,9 @@ build/synth/fm_synth_wav build/morning.dgmu build/morning.wav 22050 30
 
 The last two numbers are the sample rate and the length in seconds; a looping song is cut there.
 
+If `make` stops with `ld: unrecognised emulation mode: elf_x86_64`, run these commands in a new terminal, without ESP-IDF
+activated: the activated one finds the linker of the chip before that of the computer.
+
 ## What it costs
 
 Code and tables in flash, for the ESP32, built by ESP-IDF 6.0.1 with its default optimization and measured by
