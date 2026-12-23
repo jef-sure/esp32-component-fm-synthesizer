@@ -54,8 +54,9 @@ fm_synth_output_t clock_sound_open(void)
 }
 ```
 
-With [jef-sure/boards](https://github.com/jef-sure/esp32-component-boards) `speaker_start` is its `board_sound_start`, and
-the rate and a comfortable volume come from `board_sound_init()`, as in the
+With [jef-sure/boards](https://github.com/jef-sure/esp32-component-boards) `speaker_start` is its `board_sound_start`.
+`board_sound_init()` gives the rate and, for some boards, a volume in percent, `mixer_volume`; 0 means that the board has none, as
+the CYD, and the program chooses it. Both cases are in the program of the
 [README](https://github.com/jef-sure/esp32-component-fm-synthesizer/blob/main/README.md). The README also has a whole
 `speaker_start` for an amplifier on I2S.
 
@@ -108,8 +109,8 @@ fm_synth_output_music_level(&sound, 30, 500);          /* the music down to 30 p
 fm_synth_output_music_level(&sound, 100, 500);         /* and back */
 ```
 
-The first three suit the settings of the person who uses the device: they are independent, and the last two are
-multiplied by the first. `music_level` is for the program itself, to make the music quieter under speech or an alarm.
+The first three suit the settings of the person who uses the device: they are independent, and the second and the
+third are multiplied by the first. `music_level` is for the program itself, to make the music quieter under speech or an alarm.
 It is applied on top of the volumes and leaves them as they were, and it stays for the next songs too.
 
 ## One mixer, to the end of the program
@@ -120,6 +121,9 @@ must be `static` or live in memory that is never freed: the task reads them unti
 A board has one speaker, so a second mixer would have nowhere to play. To close the sound, the task that takes samples
 from the mixer would have to be stopped first, and it is usually blocked in a write to the hardware; how to
 stop it depends on the board. When there is nothing to play, the task sends silence.
+
+`fm_synth_mixer_free()` gives back the memory of a mixer. It is meant for a mixer that no task is filling, as in the program
+[for the computer](#on-the-computer-with-make) below.
 
 The lock below is one for the program for the same reason, so a second `fm_synth_output_open()` would share it with the first.
 
@@ -188,7 +192,7 @@ void app_main(void)
     guard = xSemaphoreCreateMutex();
     if (!guard) return;
     mixer.lock = mixer_lock; /* before the task starts */
-    if (xTaskCreate(speaker_task, "speaker", 3072, speaker, 5, NULL) != pdPASS) return;
+    if (xTaskCreate(speaker_task, "speaker", 4096, speaker, 5, NULL) != pdPASS) return;
 
     fm_synth_mixer_music(&mixer, CLOCK_MUSIC_MORNING, 2000); /* it comes in over two seconds */
 }
@@ -240,6 +244,11 @@ out does not play, `fm_synth_output_music_now()` returns -1, and the log has one
 ```
 W (512) fm-synth: music 0: its synthesizer chip is not in this build (fm_synth_use): it plays nothing
 ```
+
+When such a song is asked for with a fade while another one plays, this line is written later, from inside
+`fm_synth_mixer_fill()`, on the stack of the task that sends the samples. Writing to the log takes much more stack than the
+synthesizer, so leave room for it: the programs on I2S here and in the README give their task 4096 bytes. With
+`jef-sure/boards` the size is `CONFIG_BOARD_SOUND_TASK_STACK`, 3072 bytes by default.
 
 In C, `fm_synth_built(FM_SYNTH_IS_CHIP)` tells whether a synthesizer is in the firmware.
 

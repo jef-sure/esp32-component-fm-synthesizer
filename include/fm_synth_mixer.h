@@ -27,7 +27,7 @@ extern "C" {
  * The program plays and stops; the platform fills its output, often from a task of its own. Such a platform gives the
  * mixer its lock (lock, before its task starts), and every call of the mixer takes it: the program calls the mixer as
  * it likes, its output too, with no lock of its own (a second take of a lock that is not recursive would never return).
- * RAM: 28 bytes on a 32-bit chip, and the voices, some 40 bytes each.
+ * RAM: 28 bytes on a 32-bit chip, and the voices, 60 bytes each.
  *
  * Music by notes lies in the same blob, after the sounds (SOUNDS version 2; a blob without music keeps version 1):
  * each music a song of channels, instruments and their notes. The mixer plays one at a time beside the voices, never

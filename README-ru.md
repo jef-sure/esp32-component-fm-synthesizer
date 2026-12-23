@@ -132,8 +132,8 @@ fm_synth_output_play(&sound, CLOCK_SOUND_TICK);
 Число 4 в `fm_synth_output_open()` - сколько звуков может играть сразу. Если свободного места нет, обрывается самый
 старый звук. У музыки место отдельное, звуки её не прерывают.
 
-Звук, записанный с другой частотой, играет в правильном тоне, но микшер берёт ближайший отсчёт и ничего между ними
-не сглаживает. Чище всего звучит файл с частотой выхода, на CYD это 22050 Гц.
+Звук, записанный с другой частотой, играет в правильном тоне, но микшер, подгоняя частоту, просто повторяет или
+пропускает отсчёты и ничего между ними не сглаживает. Чище всего звучит файл с частотой выхода, на CYD это 22050 Гц.
 
 В примере [chimes](https://github.com/jef-sure/esp32-component-fm-synthesizer/tree/main/examples/chimes) всё это
 вместе: мелодия идёт по кругу, раз в секунду тикают часы, а кнопка BOOT на CYD бьёт в колокол. Пример собирается
@@ -144,6 +144,11 @@ fm_synth_output_play(&sound, CLOCK_SOUND_TICK);
 Этой программе нужны только ESP-IDF и этот компонент. Она играет через усилитель на I2S, например MAX98357A, выводы
 перечислены в `enum` в её начале. Задача берёт отсчёты у микшера и пишет их в I2S, а `fm_synth_output_open()` получает
 функцию, которая эту задачу запускает.
+
+Проект создаётся как в [быстром старте](#быстрый-старт), только без зависимости от `jef-sure/boards` и без
+`sdkconfig.defaults`. Мелодия кладётся в `main/sounds/morning.mml`, эта программа - в `main/clock.c`. Выводы здесь указаны для
+ESP32, поставьте те, к которым подключён ваш усилитель. Для другого чипа перед сборкой выполните, например,
+`idf.py set-target esp32s3`.
 
 ```c
 #include "clock_sounds.h"
@@ -181,7 +186,7 @@ static bool speaker_start(fm_synth_source_t from, void *ctx, uint32_t *rate_out)
     if (i2s_channel_init_std_mode(speaker, &std) != ESP_OK || i2s_channel_enable(speaker) != ESP_OK) return false;
     source = from, source_ctx = ctx;
     if (rate_out) *rate_out = RATE;
-    return xTaskCreate(speaker_task, "speaker", 3072, NULL, 5, NULL) == pdPASS;
+    return xTaskCreate(speaker_task, "speaker", 4096, NULL, 5, NULL) == pdPASS;
 }
 
 void app_main(void)

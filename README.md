@@ -132,8 +132,8 @@ start with a digit: `my beep.wav` stops the build with a message that names the 
 The number 4 in `fm_synth_output_open()` is how many sounds can play at once. When there is no free place,
 the oldest sound stops. The music has a separate place, and a sound never stops it.
 
-A sound recorded at another rate is played at the right pitch, but the mixer takes the nearest sample
-and does not smooth between them. The cleanest result comes from a file at the rate of the output, 22050 Hz
+A sound recorded at another rate is played at the right pitch, but the mixer only repeats or skips
+samples to fit the rate and does not smooth between them. The cleanest result comes from a file at the rate of the output, 22050 Hz
 on the CYD.
 
 The example [chimes](https://github.com/jef-sure/esp32-component-fm-synthesizer/tree/main/examples/chimes)
@@ -145,6 +145,11 @@ strikes a bell. It builds for the CYD and for a Linux computer.
 This program needs nothing but ESP-IDF and this component. It plays through an I2S amplifier such as the
 MAX98357A, on the pins named in its first `enum`. A task takes samples from the mixer and writes them to
 I2S; `fm_synth_output_open()` gets the function that starts this task.
+
+The project is made as in the [quick start](#quick-start), without the dependency on `jef-sure/boards` and without
+`sdkconfig.defaults`. The song goes to `main/sounds/morning.mml`, and this program to `main/clock.c`. The pins here are for an
+ESP32; set them to those your amplifier is wired to. For another chip, run for example `idf.py set-target esp32s3` before the
+build.
 
 ```c
 #include "clock_sounds.h"
@@ -182,7 +187,7 @@ static bool speaker_start(fm_synth_source_t from, void *ctx, uint32_t *rate_out)
     if (i2s_channel_init_std_mode(speaker, &std) != ESP_OK || i2s_channel_enable(speaker) != ESP_OK) return false;
     source = from, source_ctx = ctx;
     if (rate_out) *rate_out = RATE;
-    return xTaskCreate(speaker_task, "speaker", 3072, NULL, 5, NULL) == pdPASS;
+    return xTaskCreate(speaker_task, "speaker", 4096, NULL, 5, NULL) == pdPASS;
 }
 
 void app_main(void)

@@ -190,7 +190,11 @@ line `#synth` and instruments, no notes:
 ```
 
 A set of your own takes the place of a ready one with the same name. An instrument written in the song takes the place of the one
-with the same number in the set. Only the instruments the song uses get into the firmware.
+with the same number in the set. Of a song with `#set`, only the
+instruments it uses get into the firmware.
+
+A song without `#set` keeps every number from `@0` to the highest one it defines, the gaps included, at 28 bytes each on
+`fm` and 10 on the other two. Number the instruments from 0 or 1 without gaps: one instrument `@90` makes a song 2.5 KB larger.
 
 ## Loudness
 
@@ -206,5 +210,5 @@ Recorded sounds are added to the same sum, so leave some room for them too, or l
 The build stops at a mistake and names the file, the line and the column:
 
 ```
-main/sounds/morning.mml: line 4, column 22: 'x' is no command of the notes
+/home/me/clock/main/sounds/morning.mml: line 4, column 22: 'x' is no command of the notes
 ```

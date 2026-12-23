@@ -56,7 +56,8 @@ fm_synth_output_t clock_sound_open(void)
 ```
 
 С [jef-sure/boards](https://github.com/jef-sure/esp32-component-boards) вместо `speaker_start` берётся её функция
-`board_sound_start`, а частоту и подходящую громкость даёт `board_sound_init()`, как в
+`board_sound_start`. `board_sound_init()` даёт частоту, а для некоторых плат и громкость в процентах, `mixer_volume`; 0 значит, что у
+платы её нет, как у CYD, и громкость выбирает программа. Оба случая учтены в программе из
 [README](https://github.com/jef-sure/esp32-component-fm-synthesizer/blob/main/README-ru.md). Там же есть полный
 `speaker_start` для усилителя на I2S.
 
@@ -121,6 +122,9 @@ fm_synth_output_music_level(&sound, 100, 500);         /* and back */
 Динамик у платы один, и второму микшеру играть было бы некуда. А чтобы закрыть звук, сначала пришлось бы остановить задачу, которая
 берёт отсчёты у микшера; она почти всё время ждёт внутри записи в железо, и способ остановить её зависит от платы. Когда играть нечего,
 задача отправляет тишину.
+
+`fm_synth_mixer_free()` освобождает память микшера. Она нужна для микшера, который не заполняет никакая задача, как в программе
+[для компьютера](#на-компьютере-через-make) ниже.
 
 По той же причине одна на программу и блокировка, о которой ниже: второй вызов `fm_synth_output_open()` делил бы её с первым.
 
@@ -188,7 +192,7 @@ void app_main(void)
     guard = xSemaphoreCreateMutex();
     if (!guard) return;
     mixer.lock = mixer_lock; /* before the task starts */
-    if (xTaskCreate(speaker_task, "speaker", 3072, speaker, 5, NULL) != pdPASS) return;
+    if (xTaskCreate(speaker_task, "speaker", 4096, speaker, 5, NULL) != pdPASS) return;
 
     fm_synth_mixer_music(&mixer, CLOCK_MUSIC_MORNING, 2000); /* it comes in over two seconds */
 }
@@ -240,6 +244,11 @@ fm_synth_use(chip fm)
 ```
 W (512) fm-synth: music 0: its synthesizer chip is not in this build (fm_synth_use): it plays nothing
 ```
+
+Если такую мелодию попросить с затуханием, пока играет другая, эта строка появится позже, изнутри `fm_synth_mixer_fill()`, и
+займёт стек задачи, которая отправляет отсчёты. Запись в журнал требует гораздо больше стека, чем синтезатор, поэтому оставьте для неё
+запас: в программах для I2S здесь и в README у задачи 4096 байт. С `jef-sure/boards` размер задаёт
+`CONFIG_BOARD_SOUND_TASK_STACK`, по умолчанию 3072 байта.
 
 Из C узнать, есть ли синтезатор в прошивке, можно так: `fm_synth_built(FM_SYNTH_IS_CHIP)`.
 

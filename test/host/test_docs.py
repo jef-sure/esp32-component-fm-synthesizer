@@ -175,7 +175,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     script, = [body for _, body in of["python"]]
     put(os.path.join(main, "sounds.py"), script)
-    if shutil.which("bash") and shutil.which("make"):
+    lacks = [tool for tool in ("bash", "make", "ld") if not shutil.which(tool)]
+    if lacks:
+        print(f"test_docs.py: the commands and the Makefile of the documents skipped (no {', '.join(lacks)})")
+    else:
         for path, body in of["sh"]:
             if "idf.py" not in body:
                 run(["bash", "-ec", body], clock, f"{path}: these commands fail\n{body}")
@@ -186,7 +189,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(os.path.join(clock, "host", "Makefile"), makefile)
     put(os.path.join(clock, "host", "listen.c"), next(body for _, body in of["c"] if "int main" in body))
     put(os.path.join(clock, "host", "esp_log.h"), next(body for _, body in of["c"] if "define ESP_LOGW" in body))
-    if shutil.which("ld") and shutil.which("make") and run(["make", "build/listen"], os.path.join(clock, "host"), "the Makefile"):
+    if not lacks and run(["make", "build/listen"], os.path.join(clock, "host"), "the Makefile"):
         heard = subprocess.run([os.path.join(clock, "host", "build", "listen")], capture_output=True).stdout
         check(len(heard) == 10 * 22050 * 2 and any(heard), f"listen gave {len(heard)} bytes")
 
