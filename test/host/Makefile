@@ -1,5 +1,6 @@
 # Host tests of the component, plain C, Python and CMake: no ESP-IDF, stubs/ stands for the little of it the C calls.
 #   make -C test/host
+#   make -C test/host idf       a program of ESP-IDF built with it, for the computer; in a shell of ESP-IDF
 
 ROOT    := ../..
 CC      ?= gcc
@@ -32,6 +33,9 @@ run-golden: $(BUILD)/test_golden
 
 $(addprefix run-, $(RULES)): run-%.py:
 	CC="$(CC)" CXX="$(CXX)" $(PYTHON) -I $*.py
+
+idf:
+	$(PYTHON) -I test_build.py
 
 $(BUILD):
 	mkdir -p $@
@@ -71,4 +75,4 @@ $(BUILD)/test_music_chip $(BUILD)/test_synth_chip: $(BUILD)/%_chip: %.c $(DATA_D
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean run-golden $(addprefix run-, $(RULES))
+.PHONY: all clean idf run-golden $(addprefix run-, $(RULES))

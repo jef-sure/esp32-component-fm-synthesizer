@@ -33,7 +33,7 @@ files:
   include:
     - "idf_component.yml"
     - "CMakeLists.txt"
-    - "project_include.cmake"  # fm_synth_use() for a program's CMakeLists
+    - "project_include.cmake"  # fm_synth_use() and fm_synth_sounds() for a program's CMakeLists
     - "host/**/*.mk"           # the component built on the computer with make
     - "src/**/*.c"
     - "src/**/*.h"
@@ -42,6 +42,17 @@ files:
     - "tools/music_sets/*.mml"
     - "tools/synth/Makefile"   # a song into a WAV file, or the player for a browser
     - "tools/synth/*.c"
+    # the examples: not their builds, nor the sdkconfig.<board> a build makes beside its defaults
+    - "examples/*/.gitignore"
+    - "examples/*/CMakeLists.txt"
+    - "examples/*/CMakePresets.json"
+    - "examples/*/sdkconfig.defaults.*"
+    - "examples/*/*.py"
+    - "examples/*/main/CMakeLists.txt"
+    - "examples/*/main/idf_component.yml"
+    - "examples/*/main/*.c"
+    - "examples/*/main/sounds/*.wav"
+    - "examples/*/main/sounds/*.mml"
     - "README.md"
     - "CHANGES.md"
     - "LICENSE"

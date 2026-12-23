@@ -1,0 +1,12 @@
+# made by the builds, each board in build/<board>
+build/
+managed_components/
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+!sdkconfig.defaults.*
+dependencies.lock*
+# kept by board_select.py and by an editor
+.boards/
+.cache/
+.vscode/

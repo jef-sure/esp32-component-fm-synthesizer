@@ -1,6 +1,7 @@
 """
-fm_synth_use of project_include.cmake, run by cmake alone: FM_SYNTH_<NAME>=1 for each, said once, chip|nes|fm each
-once; including the file says where the component is (FM_SYNTHESIZER_DIR).
+project_include.cmake, run by cmake alone: fm_synth_use, FM_SYNTH_<NAME>=1 for each, said once, chip|nes|fm each once;
+including the file says where the component is (FM_SYNTHESIZER_DIR); the calls of fm_synth_sounds that are refused, each
+with the call in the message (test_build.py builds the good ones).
 """
 import os
 import shutil
@@ -21,7 +22,9 @@ def configure(*calls):
     with tempfile.TemporaryDirectory() as tmp:
         script = os.path.join(tmp, "t.cmake")
         with open(script, "w") as fh:
-            fh.write("function(idf_build_get_property var prop)\n    get_property(v GLOBAL PROPERTY IDF_BUILD_${prop})\n"
+            # the least CMake of ESP-IDF 5.3, whose rules the file is read by there
+            fh.write("cmake_minimum_required(VERSION 3.16)\n"
+                     "function(idf_build_get_property var prop)\n    get_property(v GLOBAL PROPERTY IDF_BUILD_${prop})\n"
                      "    set(${var} \"${v}\" PARENT_SCOPE)\nendfunction()\n"
                      "function(idf_build_set_property prop value)\n    set_property(GLOBAL APPEND PROPERTY IDF_BUILD_${prop} \"${value}\")\n"
                      f"endfunction()\ninclude(\"{ROOT}/project_include.cmake\")\n" + "".join(f"{c}\n" for c in calls) +
@@ -56,6 +59,14 @@ rc, defs, where, said = configure(again, "fm_synth_use(nes)", again)
 check(rc == 0 and defs == ["FM_SYNTH_NES=1"] and where == ROOT, f"included twice: {rc} {defs} {where} {said[-300:]}")
 rc, defs, where, said = configure("fm_synth_use(nes)", again, "fm_synth_use(fm)")
 check(rc != 0 and "fm_synth_use(fm): said already" in said, f"included twice, said twice: {said[-300:]}")
+
+here = os.path.dirname(os.path.abspath(__file__))
+for call, why in ((f'"{here}"', "PREFIX"), (f'"{here}" PREFIX', "PREFIX"), (f'"{here}" PREFIX clock', "capitals"), (f'"{here}" PREFIX 1UP', "capitals"),
+                  ("nowhere PREFIX CLOCK", "no folder"), ("nowhere PREFIX NO", "no folder"), ("Makefile PREFIX CLOCK", "Makefile"), (f'"{here}" PREFIX CLOCK SYNTH opl', "chip, nes or fm"),
+                  (f'"{here}" PREFIX CLOCK SYNTH', "chip, nes or fm"), (f'"{here}" PREFIX CLOCK fm', "fm")):
+    rc, defs, where, said = configure("set(COMPONENT_LIB main)", f"fm_synth_sounds({call})")
+    told = f"fm_synth_sounds({call}): ".replace('"', "")
+    check(rc != 0 and told in said and why in said.split(told, 1)[-1], f"fm_synth_sounds({call}) refused, its call and {why!r} in the message: {rc} {said[-400:]}")
 
 if failed:
     print("\n".join(failed))
