@@ -1,0 +1,47 @@
+## IDF Component Manager Manifest File
+version: "0.1.0"
+description: "An FM synthesizer of music by notes after the OPL2, the default one, with two simpler ones beside it, chip and nes, and a mixer of recorded sounds; plain C that reads its sounds and songs where they lie in flash"
+url: https://github.com/jef-sure/esp32-component-fm-synthesizer
+repository: https://github.com/jef-sure/esp32-component-fm-synthesizer.git
+documentation: https://github.com/jef-sure/esp32-component-fm-synthesizer/blob/main/README.md
+issues: https://github.com/jef-sure/esp32-component-fm-synthesizer/issues
+
+dependencies:
+  idf:
+    version: ">=5.3"
+
+tags:
+  - audio
+  - sound
+  - music
+  - synthesizer
+  - fm-synthesis
+  - mixer
+  - chiptune
+
+maintainers:
+  - "Anton Petrusevich <anton.petrusevich.mobile@gmail.com>"
+
+license: MIT
+
+files:
+  # A list of what goes into the archive, and nothing else does: the manager starts from every file in the directory,
+  # takes away what "exclude" says and adds back what "include" says, so "include" limits nothing by itself. A file of
+  # a new kind (the tests, an editor's index) stays out until it is listed here.
+  exclude:
+    - "**/*"
+  include:
+    - "idf_component.yml"
+    - "CMakeLists.txt"
+    - "project_include.cmake"  # fm_synth_use() for a program's CMakeLists
+    - "host/**/*.mk"           # the component built on the computer with make
+    - "src/**/*.c"
+    - "src/**/*.h"
+    - "include/**/*.h"
+    - "tools/**/*.py"
+    - "tools/music_sets/*.mml"
+    - "tools/synth/Makefile"   # a song into a WAV file, or the player for a browser
+    - "tools/synth/*.c"
+    - "README.md"
+    - "CHANGES.md"
+    - "LICENSE"
