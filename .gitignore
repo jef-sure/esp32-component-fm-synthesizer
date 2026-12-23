@@ -8,3 +8,5 @@ __pycache__/
 .vscode/
 # clangd's index, made by the editor while it works
 .cache/
+# notes for work on the component
+/PLAN*
