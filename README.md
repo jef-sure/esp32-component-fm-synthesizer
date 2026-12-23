@@ -75,8 +75,8 @@ take the whole engine to get them. So now they are a component of their own, whi
 
 ## Quick start
 
-From an empty folder to a melody on the CYD (ESP32-2432S028R, an ESP32 with a speaker connector). You need
-ESP-IDF 6 activated in the terminal; the component itself works from 5.3.
+From an empty folder to a melody on a board. You need ESP-IDF 6 activated in the terminal; the component itself
+works from 5.3.
 
 ```sh
 idf.py create-project clock
@@ -96,7 +96,9 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Download the dependencies and name your board, here the CYD, `cyd_s028r`:
+4. Download the dependencies and choose the board. My example is the Cheap Yellow Display (CYD, ESP32-2432S028R), an
+   ESP32 with a speaker connector; boards calls it `cyd_s028r`. If you have another board with sound, put its name
+   from the [table of boards](https://github.com/jef-sure/esp32-component-boards#the-boards) there instead:
 
    ```sh
    idf.py reconfigure
@@ -111,9 +113,8 @@ mkdir main/sounds
    idf.py build flash monitor
    ```
 
-To build the same for another board, run `board_select.py` again with its name from the
-[table of boards](https://github.com/jef-sure/esp32-component-boards#the-boards); the program stays as it is. The board has to have
-sound. If yours is not in the catalog, describe it in the project itself, as
+The board can be changed later too: run `board_select.py` again with another name, and the program stays as it is. If
+your board is not in the table, describe it in the project itself, as
 [A board of your own, outside the component](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/adding-a-board.md#a-board-of-your-own-outside-the-component)
 tells. A project for several boards at once is described in
 [Several boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/choosing-a-board.md#several-boards).

@@ -75,8 +75,8 @@ void app_main(void)
 
 ## Быстрый старт
 
-От пустой папки до мелодии на CYD (ESP32-2432S028R, это ESP32 с разъёмом для динамика). Нужен терминал с
-активированной ESP-IDF 6; сам компонент работает начиная с 5.3.
+От пустой папки до мелодии на плате. Нужен терминал с активированной ESP-IDF 6; сам компонент работает начиная
+с 5.3.
 
 ```sh
 idf.py create-project clock
@@ -96,7 +96,9 @@ mkdir main/sounds
    fm_synth_sounds(sounds PREFIX CLOCK)
    ```
 
-4. Скачайте зависимости и назовите свою плату, здесь это CYD, `cyd_s028r`:
+4. Скачайте зависимости и выберите плату. Для примера я использую Cheap Yellow Display (CYD, ESP32-2432S028R): это
+   ESP32 с разъёмом для динамика, в boards она называется `cyd_s028r`. Если у вас другая плата со звуком, подставьте
+   её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md#платы):
 
    ```sh
    idf.py reconfigure
@@ -111,9 +113,8 @@ mkdir main/sounds
    idf.py build flash monitor
    ```
 
-Чтобы собрать то же самое для другой платы, повторите `board_select.py` с её именем из
-[таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md#платы), программа не меняется. Нужна плата со
-звуком. Если вашей платы в каталоге нет, опишите её в самом проекте: как это сделать, рассказано в разделе
+Плату можно сменить и потом: повторите `board_select.py` с другим именем, программа останется прежней. Если вашей
+платы в таблице нет, опишите её в самом проекте: как это сделать, рассказано в разделе
 [«Собственная плата вне компонента»](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/adding-a-board.md#собственная-плата-вне-компонента).
 О нескольких платах в одном проекте - в разделе
 [«Несколько плат»](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/choosing-a-board.md#несколько-плат).
