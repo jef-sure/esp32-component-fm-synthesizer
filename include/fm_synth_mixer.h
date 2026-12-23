@@ -38,8 +38,8 @@ extern "C" {
  * as long as said).
  *
  * Two buses, each with a volume of its own (a user's settings): the effects (the voices) and the music, both under the
- * volume of all. The music also has a level the program wants of it by design (a quiet scene, the music lower under a
- * voice), under its bus, going to another over a time.
+ * volume of all. The music also has a level the program wants of it by design (a quiet scene, the music lower under
+ * speech), under its bus, going to another over a time.
  *
  * RAM: when the sounds have music, 68 bytes and 36 a channel of the most a music of them has (4 channels: 212), made
  * by fm_synth_mixer_init; none without. With FM in the build, 84 bytes and 64 a channel (4: 340). The time: some 40
@@ -116,9 +116,10 @@ bool fm_synth_mixer_busy(const fm_synth_mixer_t *mixer);
 
 /*
  * A music of the blob (by its number) from its start in place of the one playing: at once (fade_ms 0), or the one
- * playing fades out over fade_ms and then this one comes in over as long (from silence: it comes in). The same one playing goes on (stopped first, it starts anew); asked back while it fades out, it comes in
- * again. A number of none (-1; 255, where the number is a byte): silence, at once or after the fade out.
- * Whether a music plays once the fade is over. Up to 65535 ms.
+ * playing fades out over fade_ms and then this one comes in over as long (from silence: it comes in). The same one
+ * playing goes on (stopped first, it starts anew); asked back while it fades out, it comes in again. A number of none
+ * (-1; 255, where the number is a byte): silence, at once or after the fade out. Whether a music plays once the fade is
+ * over. Up to 65535 ms.
  */
 bool fm_synth_mixer_music(fm_synth_mixer_t *mixer, int music, uint32_t fade_ms);
 
@@ -130,7 +131,7 @@ void fm_synth_mixer_music_volume(fm_synth_mixer_t *mixer, uint8_t volume);
 
 /*
  * The level of the music by design, 0..100 percent of its bus's volume (100 at first), reached over ms (0: at once;
- * up to 65535): lower for a quiet scene or under a voice, back to 100 the same way; the bus's volume (the user's
+ * up to 65535): lower for a quiet scene or under speech, back to 100 the same way; the bus's volume (the user's
  * setting) stays as it is. It holds for the musics after too.
  */
 void fm_synth_mixer_music_level(fm_synth_mixer_t *mixer, int percent, uint32_t ms);
