@@ -21,9 +21,9 @@ into a compact song, and the mixer synthesizes it while it plays.
 
 ```mml
 ; two channels on FM: an instrument of its own for the tune, a sine for the bass
-@1 bell = fm mod(mult 4 level 30 decay 900 sustain 0 release 700 percussive) car(attack 2 decay 5000 sustain 6 release 1200 percussive)
+@1 musicbox = fm mod(mult 4 level 30 decay 900 sustain 0 release 700 percussive) car(attack 2 decay 5000 sustain 6 release 1200 percussive)
 @2 bass = fm car(attack 6 decay 4000 sustain 8 release 400)
-A t120 o5 l8 @bell v12 $ c e g > c < b g e4
+A t120 o5 l8 @musicbox v12 $ c e g > c < b g e4
 B o3 l2 @bass v10 $ c g
 ```
 
@@ -31,7 +31,7 @@ A line is one of three things: a setting of the song (`#...`), an instrument (`@
 begins with the name of a channel, `A` to `H`. All channels start together, each plays one note at a time.
 
 Here channel A sets the tempo to 120 quarter notes a minute, takes octave 5 and eighth notes as the default length,
-the instrument `bell` and the volume 12. Then come the notes; `$` marks the place where the channel's loop
+the instrument `musicbox` and the volume 12. Then come the notes; `$` marks the place where the channel's loop
 begins. Every channel has its `$`, and both parts are four quarter notes long, so they stay together.
 
 ## Notes and commands
@@ -47,7 +47,7 @@ begins. Every channel has its `$`, and both parts are four quarter notes long, s
 | `l8`, `l8.` | the length of notes written without one; a quarter note at the start |
 | `t150` | the tempo, 1 to 999 quarter notes a minute, for the whole song from this moment; 120 at the start |
 | `v12` | the volume of the channel, 0 to 15; 15 at the start |
-| `@1`, `@bell` | the instrument, by its number or name. A name ends at a space |
+| `@1`, `@musicbox` | the instrument, by its number or name. A name ends at a space |
 | `q6` | how much of its length a note sounds, in eighths, 1 to 8. The rest is its release; 8 at the start |
 | `[c e g]3`, `[c d \| e]2` | a repeat, twice when there is no number. The part after `\|` is left out the last time |
 | `$` | the start of the loop: after its last note the channel returns here. Without it the channel ends |

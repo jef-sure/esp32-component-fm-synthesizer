@@ -1,10 +1,10 @@
 ; The melody of the clock: twelve bars in G at half a second a beat, 24 seconds, then round again without a stop.
 #synth fm
-@1 bell = fm mod(mult 4 level 30 decay 900 sustain 0 release 700 percussive) car(attack 2 decay 5000 sustain 6 release 1200 percussive)
+@1 musicbox = fm mod(mult 4 level 30 decay 900 sustain 0 release 700 percussive) car(attack 2 decay 5000 sustain 6 release 1200 percussive)
 @2 harp = fm mod(mult 2 level 32 decay 500 sustain 0 release 300 feedback 2 percussive) car(attack 1 decay 2500 sustain 4 release 600 percussive)
 @3 bass = fm mod(mult 1 level 24 decay 700 sustain 4 release 300) car(attack 6 decay 4000 sustain 8 release 400 percussive)
 
-A $ t120 @bell v12 l8 o5        ; the melody
+A $ t120 @musicbox v12 l8 o5    ; the melody
 A d4gf+g4b4   agf+4e2
 A e4gedce4    d4.f+a2
 A b4gab4>d4<  af+d4f+2
