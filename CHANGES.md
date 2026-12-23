@@ -1,5 +1,15 @@
 # Changes
 
+## 0.1.1 - 2026-12-23
+
+- The file of sounds keeps the names of its sounds and songs, the names of
+  their files: `fm_synth_sounds_find()` gives the number of a name,
+  `fm_synth_sounds_name()` the name of a number. This is for a program that
+  learns what to play only at run time, from a script or a setting. The names
+  lie after everything else, and the rest of the file is byte for byte as
+  0.1.0 wrote it, so a reader that does not know them, as DGX-GE's, reads the
+  file as before; a file of 0.1.0 opens here with no names.
+
 ## 0.1.0 - 2026-12-23
 
 The first version. The code comes from the game engine

@@ -101,6 +101,21 @@ if (!fm_synth_mixer_busy(&mixer)) {
 }
 ```
 
+Файл звуков хранит и имена своих файлов, без `.wav` и `.mml`. Если программа узнаёт, какой звук играть, только во время работы,
+из скрипта или настройки, номер находится по имени:
+
+```c
+fm_synth_mixer_play(&mixer, fm_synth_sounds_find(&sounds, "tick", false), 255, 0); /* -1, no such sound: nothing */
+int night = fm_synth_sounds_find(&sounds, "night", true); /* a music: CLOCK_MUSIC_NIGHT, or -1 */
+if (night >= 0) fm_synth_mixer_music(&mixer, night, 500); /* -1 would stop the music */
+if (!fm_synth_sounds_name(&sounds, 0, false)) {
+    /* a file without names: made before 0.1.1 */
+}
+```
+
+Имена лежат в файле после всего остального. В файле, сделанном до версии 0.1.1, их нет: `fm_synth_sounds_find()` возвращает -1,
+а `fm_synth_sounds_name()` - `NULL`. Остальное в файле такое же, как раньше, поэтому DGX-GE читает новый файл так же, как старый.
+
 ## Громкость
 
 ```c

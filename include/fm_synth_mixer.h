@@ -59,6 +59,15 @@ bool fm_synth_sounds_open(fm_synth_sounds_t *sounds, const void *blob, size_t si
 /* How many samples (a channel) a sound has, and its rate; 0 when it has none or there is no such sound. */
 uint32_t fm_synth_sounds_length(const fm_synth_sounds_t *sounds, int sound, uint16_t *rate);
 
+/*
+ * The names of the sounds and the musics, the names of their files, as fm_synth_sounds() and fm_synth_sounds.py write
+ * them into a blob: for a program that knows them only by name, a script for one. A blob made before 0.1.1 has none.
+ * The number of the sound (music false) or of the music (true) of the name, -1 when there is none of it or the blob has
+ * no names; the name of a number, NULL then, in the blob, ended by its 0.
+ */
+int         fm_synth_sounds_find(const fm_synth_sounds_t *sounds, const char *name, bool music);
+const char *fm_synth_sounds_name(const fm_synth_sounds_t *sounds, int number, bool music);
+
 typedef struct {
     const uint8_t *data;      /* the sound's data; NULL: the voice is free */
     const uint8_t *stream[2]; /* the samples of each stream (a channel, or the middle and the side) */

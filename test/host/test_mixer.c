@@ -53,6 +53,27 @@ int main(int argc, char **argv)
     fm_synth_sounds_t sounds;
     CHECK(size == test_sounds_size && fm_synth_sounds_open(&sounds, blob, size) && sounds.count == TEST_SOUND_COUNT);
 
+    /* the names of the files, by their numbers and back; a blob without names has none */
+    CHECK(fm_synth_sounds_find(&sounds, "tone", false) == TEST_SOUND_TONE && fm_synth_sounds_find(&sounds, "step", false) == TEST_SOUND_STEP);
+    CHECK(fm_synth_sounds_find(&sounds, "hush", false) == TEST_SOUND_HUSH && fm_synth_sounds_find(&sounds, "hus", false) == -1);
+    CHECK(fm_synth_sounds_find(&sounds, "tone", true) == -1 && fm_synth_sounds_find(&sounds, NULL, false) == -1);
+    CHECK(!strcmp(fm_synth_sounds_name(&sounds, TEST_SOUND_WIDE, false), "wide") && !fm_synth_sounds_name(&sounds, TEST_SOUND_COUNT, false));
+    CHECK(!fm_synth_sounds_name(&sounds, -1, false) && !fm_synth_sounds_name(&sounds, 0, true));
+    {
+        /* the blob of its entries and data alone, as before 0.1.1: it opens and plays, with no names */
+        const size_t bare = blob[size - 8] | blob[size - 7] << 8 | blob[size - 6] << 16 | (size_t)blob[size - 5] << 24;
+        fm_synth_sounds_t old;
+        CHECK(bare < size && fm_synth_sounds_open(&old, blob, bare) && old.count == TEST_SOUND_COUNT);
+        CHECK(fm_synth_sounds_find(&old, "tone", false) == -1 && !fm_synth_sounds_name(&old, 0, false));
+        /* names that do not fill their room are none */
+        uint8_t *cut = malloc(size);
+        memcpy(cut, blob, size);
+        cut[bare] = 0;
+        fm_synth_sounds_t broken;
+        CHECK(fm_synth_sounds_open(&broken, cut, size) && fm_synth_sounds_find(&broken, "tone", false) == -1);
+        free(cut);
+    }
+
     /* lengths and rates; a name only has none */
     uint16_t rate;
     CHECK(fm_synth_sounds_length(&sounds, TEST_SOUND_STEP, &rate) == 0 && rate == 0);
@@ -202,7 +223,10 @@ int main(int argc, char **argv)
     CHECK(!fm_synth_sounds_open(&sounds, bad, 8 + 12 * 2));
     bad[0] ^= 1;
     CHECK(!fm_synth_sounds_open(&sounds, bad, sizeof(bad)));
-    CHECK(!fm_synth_sounds_open(&sounds, blob, size - 1) || size == 0);
+    /* cut short in its data; cut in its names, it opens without them */
+    const size_t data_end = blob[size - 8] | blob[size - 7] << 8 | blob[size - 6] << 16 | (size_t)blob[size - 5] << 24;
+    CHECK(!fm_synth_sounds_open(&sounds, blob, data_end - 1));
+    CHECK(fm_synth_sounds_open(&sounds, blob, size - 1) && fm_synth_sounds_find(&sounds, "tone", false) == -1);
     free(blob);
     CHECK_DONE();
 }

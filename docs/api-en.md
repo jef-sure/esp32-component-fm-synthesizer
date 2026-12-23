@@ -100,6 +100,22 @@ if (!fm_synth_mixer_busy(&mixer)) {
 }
 ```
 
+The file of sounds also keeps the names of its files, without `.wav` and `.mml`. A program that learns the sound to play only
+at run time, from a script or a setting, finds its number by the name:
+
+```c
+fm_synth_mixer_play(&mixer, fm_synth_sounds_find(&sounds, "tick", false), 255, 0); /* -1, no such sound: nothing */
+int night = fm_synth_sounds_find(&sounds, "night", true); /* a music: CLOCK_MUSIC_NIGHT, or -1 */
+if (night >= 0) fm_synth_mixer_music(&mixer, night, 500); /* -1 would stop the music */
+if (!fm_synth_sounds_name(&sounds, 0, false)) {
+    /* a file without names: made before 0.1.1 */
+}
+```
+
+The names lie after everything else in the file. A file made before version 0.1.1 has none: `fm_synth_sounds_find()`
+returns -1 and `fm_synth_sounds_name()` returns `NULL`. The rest of the file is the same as before, so DGX-GE reads the new
+file as it read the old one.
+
 ## Volumes
 
 ```c

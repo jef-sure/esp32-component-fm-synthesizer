@@ -241,6 +241,19 @@ check(head(blob) == (2, 2, 2) and struct.unpack_from("<H", blob, 10)[0] == 0, f"
 check(struct.unpack_from("<IIHBB", blob, 12) == (0, 0, 0, 0, 0) and struct.unpack_from("<I", blob, 24)[0] == 12 + 2 * 12 + 2 * 8, "a name only; the samples after the entries")
 check(struct.unpack_from("<II", blob, 36) == (0, 0) and song_in(blob, 1) == song and blob.endswith(song), "a music named only; the song where its entry says")
 
+# ---- the names after everything else; the blob before them as it was
+named = sounds_blob([None, one], [None, song], (["step", "hum"], ["intro", "theme"]))
+text = b"step\0hum\0intro\0theme\0"
+check(named[:len(blob)] == blob and named[len(blob):] == text + struct.pack("<II", len(blob), 0x4D4E4744), f"the names: {named[len(blob):]}")
+raises("names not as many", lambda: sounds_blob([one], [], (["a", "b"], [])), "names: 1 of sounds")
+s = Sounds()
+s.add_sound("tick", samples=[1], rate=8000)
+s.add_music("theme", "A c")
+check(s.blob().endswith(b"tick\0theme\0" + struct.pack("<II", len(s.blob()) - 19, 0x4D4E4744)), "Sounds: the names of its sounds and musics")
+s = Sounds()
+s.add_sound("tick", samples=[1], rate=8000)
+check(s.blob().endswith(b"tick\0" + struct.pack("<II", len(s.blob()) - 13, 0x4D4E4744)), "sounds alone: their names")
+
 # ---- by hand: what a folder has no words for; the refusals
 s = Sounds(synth="chip")
 check(s.add_sound("step") == 0 and s.add_sound("hum", samples=[1, 2], rate=8000, loop=True, codec="pcm8") == 1 and s.add_sound("tick", wav=good, gain=0.5) == 2, "add_sound: the numbers")

@@ -42,6 +42,7 @@ if __name__ == "__main__":  # python3 -I leaves the folder of the script out of 
 from fm_synth_music import NAME, SYNTHS, MusicError, assemble, read_set, read_text  # noqa: E402
 
 MAGIC = 0x4E534744  # "DGSN"
+NAMES_MAGIC = 0x4D4E4744  # "DGNM": the names after the blob's data
 
 # How a sound's samples are kept (the byte of its codec in the blob): 8 bits unsigned, IMA ADPCM of 4 bits.
 SOUND_CODECS = {"pcm8": 1, "adpcm": 2}
@@ -131,7 +132,7 @@ def sound_data(name, samples, rate, loop, codec, stereo, side, gain):
     return (list(samples), rate, loop, codec, side) if samples is not None and len(samples) else None
 
 
-def sounds_blob(sounds, songs):
+def sounds_blob(sounds, songs, names=None):
     """
     SOUNDS of the sounds (sound_data's, None a name only) and the songs (fm_synth_music.assemble's bytes, None a name
     only), each by its number: 'DGSN', version 1, the count; for each sound 12 bytes: the offset of its data from the
@@ -140,6 +141,11 @@ def sounds_blob(sounds, songs):
     each channel one after the other (left and right, or the middle and the side), an ADPCM sound from the predictor
     (int16), step index (byte) and a byte 0 of each stream, then each stream's nibbles from a byte of its own (the
     first in the low half).
+
+    names: (the names of the sounds, those of the musics), as many as there are of each, or None. Given, they follow
+    everything else: each name and a byte 0, the sounds' first, then the offset of the first name (u32) and 'DGNM'
+    (u32) at the very end. A reader that knows them finds a number by its name (fm_synth_sounds_find); one that does
+    not, as DGX-GE's, never reads past the data its entries name, and plays the blob as before.
     """
     # with music, version 2: the count of the musics after that of the sounds, 8 bytes a music after the sounds'
     # entries (the offset of its song, its size; 0: a name only), its songs after the samples; without, version 1
@@ -173,7 +179,14 @@ def sounds_blob(sounds, songs):
     for song in songs:
         entries.append(struct.pack("<II", at + len(data) if song else 0, len(song or b"")))
         data += song or b""
-    return head + b"".join(entries) + data
+    blob = head + b"".join(entries) + data
+    if names is None:
+        return blob
+    sound_names, music_names = names
+    if len(sound_names) != len(sounds) or len(music_names) != len(songs):
+        raise ValueError(f"names: {len(sounds)} of sounds and {len(songs)} of musics, not {len(sound_names)} and {len(music_names)}")
+    text = b"".join(name.encode("ascii") + b"\0" for name in list(sound_names) + list(music_names))
+    return blob + text + struct.pack("<II", len(blob), NAMES_MAGIC)
 
 
 def _write_files(files):
@@ -325,9 +338,11 @@ class Sounds:
             self.add_music(name, read_text(path), path)
 
     def blob(self):
-        """The bytes of the file (sounds_blob)."""
+        """The bytes of the file (sounds_blob), with the names of the sounds and the musics."""
         if self._blob is None:
-            self._blob = sounds_blob(self.sound_data, self.music_data)
+            # musics named only, none with a song, are left out of the blob, and so are their names
+            musics = self.musics if any(self.music_data) else []
+            self._blob = sounds_blob(self.sound_data, self.music_data, (self.sounds, musics))
         return self._blob
 
     def header(self, prefix):

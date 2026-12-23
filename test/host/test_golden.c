@@ -1,7 +1,8 @@
 /*
  * The streams of the sounds and songs of make_sounds.py, as their CRC-32s in golden.txt: every blob, every song by its
  * player at 8000, 22050 and 44100 Hz (20 s at most), the mixer's streams, mono and stereo. A change of a sample or of
- * a byte of a blob is seen here, whatever the other tests think of it.
+ * a byte of a blob is seen here, whatever the other tests think of it. A blob is two lines: what it was before it had
+ * names, and its names, with the offset and the mark after them.
  *
  *     test_golden <dir of the blobs> golden.txt     compares, telling each line that differs
  *     test_golden <dir of the blobs>                prints the lines: a change that is meant goes into golden.txt so
@@ -127,7 +128,12 @@ int main(int argc, char **argv)
         const bool        opened = blob && fm_synth_sounds_open(&sounds, blob, size);
         CHECK(opened);
         if (!opened) return 1;
-        said(crc32(0, blob, size), size, blobs[b].name);
+        /* the names follow the rest (fm_synth_mixer.c): the offset of the first, then the mark */
+        const size_t data = size >= 8 && u32(blob + size - 4) == 0x4D4E4744u ? u32(blob + size - 8) : size;
+        CHECK(data < size);
+        said(crc32(0, blob, data), data, blobs[b].name);
+        snprintf(name, sizeof name, "%s names", blobs[b].name);
+        said(crc32(0, blob + data, size - data), size - data, name);
         for (int i = 0; !blobs[b].mixed && i < sounds.musics; ++i) {
             const uint8_t *e = blob + 12 + 12 * sounds.count + 8 * i;
             for (int r = 0; r < 3; ++r) {

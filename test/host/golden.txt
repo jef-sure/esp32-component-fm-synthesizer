@@ -1,4 +1,5 @@
 0eb9eb59      266 test_sounds
+d8e266c5       44 test_sounds names
 c4f30dac    56896 test_sounds mixer 8000 mono
 788440ca   113792 test_sounds mixer 8000 stereo
 c7fefb79   155946 test_sounds mixer 22050 mono
@@ -6,6 +7,7 @@ a90dba4e   311892 test_sounds mixer 22050 stereo
 56e8afbf   311636 test_sounds mixer 44100 mono
 c18692e2   623272 test_sounds mixer 44100 stereo
 d79e30ac      639 mu_sounds
+d620a69b       64 mu_sounds names
 6e7705e0     4004 mu_sounds music 0 8000
 864c7596    11030 mu_sounds music 0 22050
 505e56fe    22054 mu_sounds music 0 44100
@@ -31,6 +33,7 @@ ce37baa5    99228 mu_sounds music 6 22050
 38bda52a   882000 mu_sounds music 7 22050
 5e2b2463  1764000 mu_sounds music 7 44100
 6efd2625     3345 sy_sounds
+07210f80      265 sy_sounds names
 fffc60e6    32004 sy_sounds music 0 8000
 c2ec36a6    88204 sy_sounds music 0 22050
 3148a265   176404 sy_sounds music 0 44100
@@ -116,6 +119,7 @@ b015c241    39408 sy_sounds music 27 8000
 d92fc2a1   108610 sy_sounds music 27 22050
 f159c4e0   217218 sy_sounds music 27 44100
 209b1cd8      324 test_chip_sounds
+dcc65abe       49 test_chip_sounds names
 2e435899    56896 test_chip_sounds mixer 8000 mono
 08d14902   113792 test_chip_sounds mixer 8000 stereo
 5bf41cbc   155946 test_chip_sounds mixer 22050 mono
@@ -123,6 +127,7 @@ e3af126f   311892 test_chip_sounds mixer 22050 stereo
 6e212311   311636 test_chip_sounds mixer 44100 mono
 6cffb42e   623272 test_chip_sounds mixer 44100 stereo
 16d24c89      365 test_fm_sounds
+3aff23c3       49 test_fm_sounds names
 b1a49eae    56896 test_fm_sounds mixer 8000 mono
 4d5d6284   113792 test_fm_sounds mixer 8000 stereo
 932d78c4   155946 test_fm_sounds mixer 22050 mono
@@ -130,6 +135,7 @@ b1a49eae    56896 test_fm_sounds mixer 8000 mono
 d9aa31d1   311636 test_fm_sounds mixer 44100 mono
 f05e3f92   623272 test_fm_sounds mixer 44100 stereo
 22ac151f      370 test_nes_sounds
+9f640044       49 test_nes_sounds names
 7520171d    56896 test_nes_sounds mixer 8000 mono
 3666bd7d   113792 test_nes_sounds mixer 8000 stereo
 9f5854cd   155946 test_nes_sounds mixer 22050 mono

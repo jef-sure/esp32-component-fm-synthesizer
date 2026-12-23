@@ -10,8 +10,11 @@
  * streams first, each stream's nibbles from a byte of its own). Version 2: the count of musics (u16, then 0) after the
  * count of sounds; after the sounds' entries 8 bytes a music: the offset of its song (DGMU, fm_synth_music.c) and its
  * size (0: a name only).
+ * The names, when the blob has them, follow everything else: each name and a byte 0, the sounds' first, then the offset
+ * of the first name (u32) and 'DGNM' (u32) at the very end. A reader of the entries alone never comes to them.
  */
 #define SOUNDS_MAGIC 0x4E534744u
+#define NAMES_MAGIC  0x4D4E4744u
 #define ENTRY        12
 enum { CODEC_PCM8 = 1, CODEC_ADPCM = 2 };
 
@@ -58,6 +61,47 @@ static size_t data_size(uint8_t codec, uint8_t channels, bool mid_side, uint8_t 
 static size_t head_of(const uint8_t *b)
 {
     return u16_at(b + 4) == 2 ? 12 : 8;
+}
+
+/*
+ * The names of a blob: where the first one begins, NULL when it has none. They are as many as its sounds and musics, each
+ * ended by its 0, and fill the room from there to the offset and the mark; names that do not are none.
+ */
+static const char *names_of(const fm_synth_sounds_t *sounds)
+{
+    const uint8_t *b = sounds ? sounds->blob : NULL;
+    if (!b || sounds->size < 8 || u32_at(b + sounds->size - 4) != NAMES_MAGIC) return NULL;
+    const size_t start = u32_at(b + sounds->size - 8), end = sounds->size - 8;
+    if (start < head_of(b) + (size_t)ENTRY * sounds->count + 8u * sounds->musics || start > end) return NULL;
+    size_t names = 0, length = 0;
+    for (size_t i = start; i < end; ++i) {
+        if (b[i]) {
+            ++length;
+            continue;
+        }
+        if (!length) return NULL;
+        ++names, length = 0;
+    }
+    return names == (size_t)sounds->count + sounds->musics && !length ? (const char *)b + start : NULL;
+}
+
+const char *fm_synth_sounds_name(const fm_synth_sounds_t *sounds, int number, bool music)
+{
+    const char *name = names_of(sounds);
+    if (!name || number < 0 || number >= (music ? sounds->musics : sounds->count)) return NULL;
+    for (int i = music ? sounds->count + number : number; i > 0; --i) name += strlen(name) + 1;
+    return name;
+}
+
+int fm_synth_sounds_find(const fm_synth_sounds_t *sounds, const char *name, bool music)
+{
+    const char *at = names_of(sounds);
+    if (!at || !name) return -1;
+    for (int i = 0; i < sounds->count + sounds->musics; ++i, at += strlen(at) + 1) {
+        const bool of_music = i >= sounds->count;
+        if (of_music == music && !strcmp(at, name)) return of_music ? i - sounds->count : i;
+    }
+    return -1;
 }
 
 bool fm_synth_sounds_open(fm_synth_sounds_t *sounds, const void *blob, size_t size)

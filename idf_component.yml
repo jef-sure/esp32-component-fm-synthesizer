@@ -1,5 +1,5 @@
 ## IDF Component Manager Manifest File
-version: "0.1.0"
+version: "0.1.1"
 description: "An FM synthesizer of music by notes after the OPL2, the default one, with two simpler ones beside it, chip and nes, and a mixer of recorded sounds; plain C that reads its sounds and songs where they lie in flash"
 url: https://github.com/jef-sure/esp32-component-fm-synthesizer
 repository: https://github.com/jef-sure/esp32-component-fm-synthesizer.git
