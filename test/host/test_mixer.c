@@ -79,7 +79,7 @@ int main(int argc, char **argv)
     CHECK(held);
     fm_synth_mixer_free(&m);
 
-    /* ADPCM: as decoded apart from the engine, and near what was given */
+    /* ADPCM: as decoded apart from the component's C, and near what was given */
     CHECK(fm_synth_mixer_init(&m, &sounds, 4, 8000, 1));
     fm_synth_mixer_play(&m, TEST_SOUND_BEEP, 255, 0);
     fm_synth_mixer_fill(&m, out, 200);

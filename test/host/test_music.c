@@ -234,13 +234,24 @@ int main(int argc, char **argv)
     CHECK(out[0] == 8191 && out[1] == 8191 && out[38] == out[39] && out[38] != 0);
     fm_synth_mixer_free(&wide), fm_synth_mixer_free(&alone), fm_synth_mixer_free(&click);
 
-    /* the program's output: the music and which plays */
+    /* the program's output: the music and which plays, its fade, its level */
     const fm_synth_output_t output = fm_synth_mixer_output(&m);
     fm_synth_output_music(&output, MU_MUSIC_THEME, 0);
     CHECK(fm_synth_output_music_now(&output) == MU_MUSIC_THEME);
     fm_synth_output_music(&output, 255, 0);
     CHECK(fm_synth_output_music_now(&output) == -1 && fm_synth_output_music_now(NULL) == -1 && fm_synth_output_music_now(&(fm_synth_output_t){0}) == -1);
     fm_synth_output_music(&(fm_synth_output_t){0}, 1, 0); /* an output without music: nothing */
+    fm_synth_output_music(&output, MU_MUSIC_SQUARE, 0);
+    fm_synth_output_music(&output, MU_MUSIC_NOISE, 100); /* the square out over 800 samples, then the noise in over as many */
+    fm_synth_mixer_fill(&m, out, 400);
+    CHECK(fm_synth_output_music_now(&output) == MU_MUSIC_SQUARE && abs(out[399]) > 3950 && abs(out[399]) < 4150);
+    fm_synth_mixer_fill(&m, out, 1200);
+    CHECK(fm_synth_output_music_now(&output) == MU_MUSIC_NOISE && abs(out[1199]) > 8100);
+    fm_synth_output_music_level(&output, 50, 100);
+    fm_synth_mixer_fill(&m, out, 400);
+    CHECK(abs(out[399]) > 6050 && abs(out[399]) < 6250);
+    fm_synth_mixer_fill(&m, out, 400);
+    CHECK(abs(out[399]) > 4050 && abs(out[399]) < 4150);
 
     fm_synth_mixer_free(&m);
     CHECK(!m.music);

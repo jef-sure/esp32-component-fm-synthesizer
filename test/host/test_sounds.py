@@ -163,6 +163,22 @@ refused(folder_with(files={"nothing.wav": b""}), "nothing.wav", "not a WAV")
 refused(folder_with(files={"half_head.wav": GOOD[:20]}), "half_head.wav", "not a WAV")
 refused(folder_with(files={"float.wav": GOOD[:20] + b"\x03\x00" + GOOD[22:]}), "float.wav", "not a WAV")
 refused(folder_with(files={"cut.wav": GOOD[:-1]}), "cut.wav", "cut short")
+refused(folder_with(files={"long_head.wav": GOOD[:16] + b"\xff\xff\xff\x7f" + GOOD[20:]}), "long_head.wav", "not a WAV", "save it as plain PCM of 8 or 16 bits")
+
+
+def extensible(kind):
+    """The good WAV with the longer head some programs write (WAVE_FORMAT_EXTENSIBLE): kind 1 PCM, 3 floats."""
+    fmt = b"\xfe\xff" + GOOD[22:36] + struct.pack("<HHIH", 22, 16, 4, kind) + bytes.fromhex("000000001000800000aa00389b71")
+    return b"RIFF" + struct.pack("<I", len(GOOD) - 8 + 24) + b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt + GOOD[36:]
+
+
+refused(folder_with(files={"floats.wav": extensible(3)}), "floats.wav", "not a WAV of PCM", "save it as plain PCM of 8 or 16 bits")
+# of PCM: Python reads it from 3.12 on, an older one does not
+folder = folder_with(files={"longer.wav": extensible(1)})
+if sys.version_info >= (3, 12):
+    check(of(folder).sound_data == of(folder_with("longer.wav")).sound_data, "a WAV of PCM with the longer head")
+else:
+    refused(folder, "longer.wav", "save it as plain PCM of 8 or 16 bits")
 for name, more, words in (("deep.wav", dict(width=3), ("8 or 16 bits", "24")), ("deeper.wav", dict(width=4), ("8 or 16 bits", "32")),
                           ("empty.wav", dict(values=()), ("no samples",)), ("fast.wav", dict(rate=96000), ("65535", "96000"))):
     folder = folder_with()
@@ -289,6 +305,11 @@ r = run(folder, "-o", os.path.join(tmp.name, "nowhere", "x.bin"), "-H", h_path, 
 check(r.returncode == 1 and r.stderr.count("\n") == 1 and "x.bin: No such file" in r.stderr and os.stat(h_path).st_mtime_ns == 1, f"a file that cannot be written: {r}")
 r = run(folder, "-o", bin_path, "-H", os.path.join(tmp.name, "nowhere", "x.h"), "--prefix", "OTHER")
 check(r.returncode == 1 and "x.h: No such file" in r.stderr and os.stat(bin_path).st_mtime_ns == 1, f"the other of the two: {r}")
+# one file for both: refused, however its path is written
+both = os.path.join(tmp.name, "both")
+for other in (both, os.path.join(tmp.name, ".", "both")):
+    r = run(folder, "-o", both, "-H", other, "--prefix", "CLOCK")
+    check(r.returncode == 1 and r.stderr.count("\n") == 1 and "both: the file of the sounds and the header are two files" in r.stderr and not os.path.exists(both), f"one path for both: {r}")
 r = run(folder_with(files={"t.mml": b"@1 = triangle\nA @1 c\n"}), "-o", bin_path + "2", "-H", h_path + "2", "--prefix", "X", "--synth", "chip")
 with open(bin_path + "2", "rb") as f:
     check(r.returncode == 0 and song_in(f.read(), 0) == assemble("@1 = triangle\nA @1 c\n", "chip"), f"--synth: {r}")

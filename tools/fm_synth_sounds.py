@@ -250,8 +250,8 @@ class Sounds:
         if wav is not None:
             try:
                 samples, rate = read_wav(where, stereo)
-            except (wave.Error, EOFError) as e:
-                raise ValueError(f"{where}: not a WAV of PCM{f' ({e})' if str(e) else ''}") from None
+            except (wave.Error, EOFError, RuntimeError) as e:  # RuntimeError: a part of its head longer than the file
+                raise ValueError(f"{where}: not a WAV of PCM{f' ({e})' if str(e) else ''}; save it as plain PCM of 8 or 16 bits") from None
             except (struct.error, IndexError):
                 raise ValueError(f"{where}: cut short in the middle of a sample") from None
         try:
@@ -352,8 +352,11 @@ class Sounds:
 
     def write(self, blob_path, header_path, prefix):
         """The file and its header, both or none; one that would be the same as it is there is not touched."""
+        blob_path, header_path = os.fspath(blob_path), os.fspath(header_path)
+        if os.path.realpath(blob_path) == os.path.realpath(header_path):
+            raise ValueError(f"{blob_path}: the file of the sounds and the header are two files, not one")
         header = self.header(prefix)
-        _write_files([(os.fspath(blob_path), self.blob()), (os.fspath(header_path), header.encode("utf-8"))])
+        _write_files([(blob_path, self.blob()), (header_path, header.encode("utf-8"))])
 
 
 def main(argv):

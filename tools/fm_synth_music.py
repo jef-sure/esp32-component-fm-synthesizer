@@ -215,7 +215,7 @@ def _tone(words, line, col, synth):
         if i + 1 >= len(words):
             raise MusicError(f"{_at(line, kc)}: {key} <number>")
         text, vc = words[i + 1]
-        m = re.fullmatch(r"(\d+)(ms)?", text.lower())
+        m = re.fullmatch(r"([0-9]+)(ms)?", text.lower())
         high = 15 if key in ("volume", "sustain") else 65535
         if not m or (m.group(2) and key in ("volume", "sustain")) or int(m.group(1)) > high:
             raise MusicError(f"{_at(line, vc)}: {key} 0..{high}{' (ms)' if high > 15 else ''}, not {text}")
@@ -242,7 +242,7 @@ def _fm(text, line, col):
         if k >= len(tokens):
             raise MusicError(f"{_at(line, tokens[k - 1][1])}: {key} <number>")
         t, c = tokens[k]
-        if not re.fullmatch(r"\d+", t) or not low <= int(t) <= high:
+        if not re.fullmatch(r"[0-9]+", t) or not low <= int(t) <= high:
             raise MusicError(f"{_at(line, c)}: {key} {low}..{high}, not {t}")
         return int(t)
 
@@ -311,7 +311,7 @@ def _fm_op(tokens, which, line):
                 raise MusicError(f"{_at(line, vc)}: wave sine, half-sine, abs-sine or quarter-sine, not {text}")
             out["wave"] = FM_WAVES[text]
         elif word in ("attack", "decay", "release"):
-            m = re.fullmatch(r"(\d+)(ms)?", text)
+            m = re.fullmatch(r"([0-9]+)(ms)?", text)
             if text == "never":
                 out[word] = NEVER
             elif not m or int(m.group(1)) >= NEVER:
@@ -320,7 +320,7 @@ def _fm_op(tokens, which, line):
                 out[word] = int(m.group(1))
         else:
             high = {"level": 63, "sustain": 15, "feedback": 7}[word]
-            if not re.fullmatch(r"\d+", text) or int(text) > high:
+            if not re.fullmatch(r"[0-9]+", text) or int(text) > high:
                 raise MusicError(f"{_at(line, vc)}: {word} 0..{high}, not {text}")
             out[word] = int(text)
         i += 2
@@ -352,7 +352,7 @@ def _settings(text):
 
 def _instrument_line(body, number, col, synth, instruments, names):
     """@n [name] = ...: into instruments {n: instrument} and names {name: n}; False when the line is none."""
-    m = re.match(r"@(\d+)(?:\s+(\S+))?\s*=", body)
+    m = re.match(r"@([0-9]+)(?:\s+(\S+))?\s*=", body)
     if not m:
         return False
     n = int(m.group(1))
@@ -419,9 +419,9 @@ class _Channel:
         return self.text[self.i][0].lower() if self.i < len(self.text) else ""
 
     def number(self):
-        """Digits right here, or None."""
+        """Digits right here (0..9, no other of Unicode's), or None."""
         start = self.i
-        while self.i < len(self.text) and self.text[self.i][0].isdigit():
+        while self.i < len(self.text) and self.text[self.i][0] in "0123456789":
             self.i += 1
         return int("".join(c for c, _, _ in self.text[start:self.i])) if self.i > start else None
 
@@ -504,7 +504,7 @@ class _Channel:
             elif c == "q":
                 events.append(["gate", self.value("a gate (eighths of the note)", 1, 8, at), at])
             elif c == "@":
-                if self.i < len(self.text) and self.text[self.i][0].isalpha():
+                if self.i < len(self.text) and re.fullmatch(r"[A-Za-z]", self.text[self.i][0]):
                     start = self.i
                     while self.i < len(self.text) and re.fullmatch(r"[A-Za-z0-9_-]", self.text[self.i][0]):
                         self.i += 1
@@ -580,7 +580,7 @@ def assemble(text, synth=None, sets=None):
                 raise MusicError(f"{_at(number, col + m.start(2))}: #synth chip, nes or fm, not {m.group(2).strip()}")
             if key == "set" and not re.fullmatch(NAME, value):
                 raise MusicError(f"{_at(number, col + m.start(2))}: #set <the name of a set>, not {m.group(2).strip()}")
-            if key == "tail" and (not re.fullmatch(r"\d+(ms)?", value) or int(value.rstrip("ms")) >= NO_TAIL):
+            if key == "tail" and (not re.fullmatch(r"[0-9]+(ms)?", value) or int(value.rstrip("ms")) >= NO_TAIL):
                 raise MusicError(f"{_at(number, col + m.start(2))}: #tail 0..65534 (ms), not {m.group(2).strip()}")
             said[key] = (value, number, col + m.start(2))
             continue
