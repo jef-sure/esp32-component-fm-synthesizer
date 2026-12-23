@@ -162,7 +162,7 @@ A slow tune, a pad under it and a drum:
 #synth fm
 @1 violin = fm mod(level 30 attack 60 decay 2000 sustain 12 release 300) car(attack 80 release 300 vibrato 15 tremolo 1.5) lfo 5.5 delay 400
 @2 pad = fm mod(wave half-sine detune 12 attack 150 release 600) car(wave half-sine attack 150 release 600) connect add volume 8
-@3 drum = fm mod(freq 90 level 10 decay 150 sustain 0 release 150) car(freq 55 decay 900 sustain 0 release 300)
+@3 drum = fm mod(freq 180 level 10 decay 150 sustain 0 release 150) car(freq 110 decay 900 sustain 0 release 300)
 A t84 o5 l8 @violin v12 $ d e f4 a2 g f e4 d2
 B o4 l1 @pad v10 $ d < a
 C o3 l4 @drum v14 $ [c r c c]2
