@@ -40,19 +40,19 @@ static uint16_t u16_at(const uint8_t *p)
 /* Samples of a stream: the sound's, or the side's (one every 2^shift, the last part counting). */
 static uint32_t stream_samples(uint32_t frames, int stream, bool mid_side, uint8_t shift)
 {
-    return stream && mid_side ? (frames + (1u << shift) - 1) >> shift : frames;
+    return stream && mid_side ? (frames >> shift) + ((frames & ((1u << shift) - 1)) != 0) : frames;
 }
 
 /* The bytes a stream takes (ADPCM: its nibbles, from a byte of its own). */
-static size_t stream_size(uint8_t codec, uint32_t samples)
+static uint32_t stream_size(uint8_t codec, uint32_t samples)
 {
-    return codec == CODEC_ADPCM ? ((size_t)samples + 1) / 2 : samples;
+    return codec == CODEC_ADPCM ? samples / 2 + (samples & 1) : samples;
 }
 
-/* The bytes a sound's data takes: the ADPCM states, the streams. */
-static size_t data_size(uint8_t codec, uint8_t channels, bool mid_side, uint8_t shift, uint32_t frames)
+/* The bytes a sound's data takes: the ADPCM states, the streams; more than 32 bits hold in a damaged file. */
+static uint64_t data_size(uint8_t codec, uint8_t channels, bool mid_side, uint8_t shift, uint32_t frames)
 {
-    size_t n = codec == CODEC_ADPCM ? 4u * channels : 0;
+    uint64_t n = codec == CODEC_ADPCM ? 4u * channels : 0;
     for (int c = 0; c < channels; ++c) n += stream_size(codec, stream_samples(frames, c, mid_side, shift));
     return n;
 }
@@ -110,7 +110,7 @@ bool fm_synth_sounds_open(fm_synth_sounds_t *sounds, const void *blob, size_t si
     memset(sounds, 0, sizeof(*sounds));
     if (!b || size < 8 || u32_at(b) != SOUNDS_MAGIC || (u16_at(b + 4) != 1 && u16_at(b + 4) != 2) || size < head_of(b)) return false;
     const uint16_t count = u16_at(b + 6), musics = head_of(b) == 12 ? u16_at(b + 8) : 0;
-    if (size < head_of(b) + (size_t)ENTRY * count) return false;
+    if (musics > INT16_MAX || size < head_of(b) + (size_t)ENTRY * count) return false; /* a music's number is kept in 16 bits, -1 none */
     if (!fm_synth_music_check(b, size, head_of(b) + (size_t)ENTRY * count, musics)) return false;
     for (int i = 0; i < count; ++i) {
         const uint8_t *e      = b + head_of(b) + ENTRY * i;
@@ -169,14 +169,12 @@ static void give(const fm_synth_mixer_t *mixer)
 
 void fm_synth_mixer_free(fm_synth_mixer_t *mixer)
 {
-    /* the lock and the channels kept: a task still filling gets silence, as many samples as before */
+    /* the lock and the channels are left as they are, not even written: a task still filling reads the lock before it
+     * takes it, and gets silence, as many samples as before */
     take(mixer);
-    void (*lock)(bool)     = mixer->lock;
-    const uint8_t channels = mixer->channels;
     free(mixer->voices);
     free(mixer->music);
-    memset(mixer, 0, sizeof(*mixer));
-    mixer->lock = lock, mixer->channels = channels;
+    mixer->voices = NULL, mixer->voice_count = 0, mixer->music = NULL, mixer->sounds = NULL;
     give(mixer);
 }
 
@@ -238,7 +236,7 @@ static int play(fm_synth_mixer_t *mixer, int sound, uint8_t volume, int8_t pan)
     }
     fm_synth_voice_t *v = &mixer->voices[at];
     memset(v, 0, sizeof(*v));
-    v->sound = (int16_t)sound, v->frames = u32_at(e + 4), v->codec = e[10] & 0x0F, v->channels = e[10] & 0x40 ? 2 : 1;
+    v->sound = (uint16_t)sound, v->frames = u32_at(e + 4), v->codec = e[10] & 0x0F, v->channels = e[10] & 0x40 ? 2 : 1;
     v->mid_side = v->channels == 2 && (e[10] & 0x20), v->shift = e[11];
     v->loop = e[10] & 0x80, v->volume = volume, v->pan = pan < -127 ? -127 : pan, v->age = mixer->ages++;
     v->step = (uint32_t)(((uint64_t)u16_at(e + 8) << 16) / mixer->rate);

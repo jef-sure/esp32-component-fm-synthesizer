@@ -227,6 +227,32 @@ int main(int argc, char **argv)
     const size_t data_end = blob[size - 8] | blob[size - 7] << 8 | blob[size - 6] << 16 | (size_t)blob[size - 5] << 24;
     CHECK(!fm_synth_sounds_open(&sounds, blob, data_end - 1));
     CHECK(fm_synth_sounds_open(&sounds, blob, size - 1) && fm_synth_sounds_find(&sounds, "tone", false) == -1);
+    {
+        /* as many sounds as their number has room for: one past 32767 goes round too; no more than 32767 musics */
+        enum { MANY = 40000, HEAD = 12 };
+        uint8_t *many = calloc(1, HEAD + 12 * MANY + 4);
+        memcpy(many, blob, 4);
+        many[4] = 2, many[6] = MANY & 255, many[7] = MANY >> 8;
+        uint8_t *last = many + HEAD + 12 * (MANY - 1);
+        const uint32_t at = HEAD + 12 * MANY;
+        last[0] = at & 255, last[1] = at >> 8 & 255, last[2] = at >> 16, last[4] = 4;
+        last[8] = 8000 & 255, last[9] = 8000 >> 8, last[10] = 0x81;
+        memcpy(many + at, "\xC0\xC0\xC0\xC0", 4);
+        fm_synth_sounds_t most;
+        fm_synth_mixer_t round;
+        CHECK(fm_synth_sounds_open(&most, many, at + 4) && most.count == MANY && fm_synth_mixer_init(&round, &most, 1, 8000, 1));
+        CHECK(fm_synth_mixer_play(&round, MANY - 1, 255, 0) == 0);
+        int16_t out[16];
+        fm_synth_mixer_fill(&round, out, 16);
+        CHECK(out[15] == 64 * 256 && fm_synth_mixer_busy(&round));
+        fm_synth_mixer_stop(&round, MANY - 1);
+        CHECK(!fm_synth_mixer_busy(&round));
+        fm_synth_mixer_free(&round);
+        memset(many + 6, 0, at - 6);
+        many[8] = MANY & 255, many[9] = MANY >> 8;
+        CHECK(!fm_synth_sounds_open(&most, many, at + 4));
+        free(many);
+    }
     free(blob);
     CHECK_DONE();
 }

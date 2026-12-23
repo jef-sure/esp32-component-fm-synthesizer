@@ -1096,9 +1096,9 @@ bool fm_synth_mixer_music(fm_synth_mixer_t *mixer, int music, uint32_t fade_ms)
         if (m->waiting != NOT_WAITING && music == m->playing && m->song) {
             /* back to the one fading out: it comes in again, as fast as it would from silence */
             m->waiting = NOT_WAITING, m->fade.to = GAIN_TOP, m->fade.step = n ? (GAIN_TOP + n - 1) / n : GAIN_TOP;
-        } else if (m->waiting != NOT_WAITING) {
+        } else if (m->waiting != NOT_WAITING && n) {
             m->waiting = (int16_t)music; /* another after the fade out */
-        } else if (music != m->playing || !m->song) {
+        } else if (m->waiting != NOT_WAITING || music != m->playing || !m->song) {
             if (n && m->song) { /* the one playing out first, then the other in */
                 m->waiting = (int16_t)music, m->fade_samples = n;
                 ramp_to(&m->fade, 0, n);

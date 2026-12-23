@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.1 - 2026-12-23
+## 0.1.1 - 2026-12-24
 
 - The file of sounds keeps the names of its sounds and songs, the names of
   their files: `fm_synth_sounds_find()` gives the number of a name,
@@ -9,6 +9,18 @@
   lie after everything else, and the rest of the file is byte for byte as
   0.1.0 wrote it, so a reader that does not know them, as DGX-GE's, reads the
   file as before; a file of 0.1.0 opens here with no names.
+- A music, or silence, asked for with no fade while one fades out for another
+  begins at once, as `fm_synth_mixer_music()` says it does. It waited for the
+  end of that fade.
+- A sound numbered 32768 or more that goes round no longer reads through a
+  null pointer at its first round, and `fm_synth_mixer_stop()` finds it. A file
+  of more than 32767 songs does not open.
+- `fm_synth_mixer_free()` leaves the mixer's lock in its place. It cleared the
+  lock and put it back, so a task filling at that moment could go in without it
+  and read voices already freed.
+- A damaged file whose count of samples is near 2^32 does not open on a 32-bit
+  chip. The size of its data wrapped round, passed the check, and playing it
+  read past the end of the file.
 
 ## 0.1.0 - 2026-12-23
 

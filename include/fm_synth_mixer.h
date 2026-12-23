@@ -80,7 +80,7 @@ typedef struct {
     int16_t        now[2];    /* the sample of each stream now */
     int16_t        pred[2];   /* ADPCM: the predictor and step index of each stream */
     uint8_t        index[2];
-    int16_t        sound;
+    uint16_t       sound;
     uint8_t        codec;     /* 1 8 bits unsigned, 2 IMA ADPCM */
     uint8_t        channels;  /* 1 or 2 */
     bool           mid_side;  /* stereo as the middle and the side */

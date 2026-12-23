@@ -190,6 +190,14 @@ int main(int argc, char **argv)
     fm_synth_mixer_fill(&m, out, 10);
     CHECK(out[0] == 8191 && out[4] == 8191 && out[5] == -8192);
     CHECK(!fm_synth_mixer_music(&m, 255, 0) && !fm_synth_mixer_music(&m, MU_MUSIC_COUNT, 0) && fm_synth_mixer_music_now(&m) == -1); /* none such: stopped */
+    /* asked with no fade while one fades out for another: at once, silence or a music */
+    fm_synth_mixer_music(&m, MU_MUSIC_SQUARE, 0), fm_synth_mixer_music(&m, MU_MUSIC_NOISE, 100);
+    CHECK(!fm_synth_mixer_music(&m, -1, 0) && fm_synth_mixer_music_now(&m) == -1);
+    fm_synth_mixer_music(&m, MU_MUSIC_NOISE, 0), fm_synth_mixer_music(&m, -1, 100);
+    CHECK(fm_synth_mixer_music(&m, MU_MUSIC_SQUARE, 0) && fm_synth_mixer_music_now(&m) == MU_MUSIC_SQUARE);
+    fm_synth_mixer_fill(&m, out, 10);
+    CHECK(out[0] == 8191 && out[4] == 8191 && out[5] == -8192);
+    fm_synth_mixer_music(&m, -1, 0);
     /* a change by a fade of 100 ms (800 samples): the square out, down by a straight line, then the noise in from silence */
     fm_synth_mixer_music(&m, MU_MUSIC_SQUARE, 0);
     CHECK(fm_synth_mixer_music(&m, MU_MUSIC_NOISE, 100));
