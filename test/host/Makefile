@@ -20,7 +20,7 @@ CHIP   := -DFM_SYNTH_CHIP=1
 HEADERS := $(wildcard $(ROOT)/include/*.h) $(wildcard $(ROOT)/src/*.h) check.h read_file.h stubs/esp_log.h $(wildcard stubs/freertos/*.h)
 
 TESTS := test_output test_freertos test_freertos_mute test_synth_default test_mixer test_music test_music_chip test_synth test_synth_chip
-RULES := test_music.py test_synths.py test_sounds.py test_use.py
+RULES := test_music.py test_synths.py test_sounds.py test_use.py test_docs.py
 
 all: $(addprefix run-, $(TESTS)) run-golden $(addprefix run-, $(RULES))
 

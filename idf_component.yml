@@ -53,6 +53,7 @@ files:
     - "examples/*/main/*.c"
     - "examples/*/main/sounds/*.wav"
     - "examples/*/main/sounds/*.mml"
-    - "README.md"
+    - "README*.md"
+    - "docs/*.md"
     - "CHANGES.md"
     - "LICENSE"
