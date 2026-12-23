@@ -204,7 +204,7 @@ void app_main(void)
 }
 ```
 
-Its `main/CMakeLists.txt`:
+In `main/CMakeLists.txt` the lines of the quick start get the I2S driver, `esp_driver_i2s`:
 
 ```cmake
 idf_component_register(SRCS "clock.c" PRIV_REQUIRES esp_driver_i2s)

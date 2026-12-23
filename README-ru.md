@@ -203,7 +203,7 @@ void app_main(void)
 }
 ```
 
-Её `main/CMakeLists.txt`:
+В `main/CMakeLists.txt` к строкам из быстрого старта добавляется драйвер I2S, `esp_driver_i2s`:
 
 ```cmake
 idf_component_register(SRCS "clock.c" PRIV_REQUIRES esp_driver_i2s)
